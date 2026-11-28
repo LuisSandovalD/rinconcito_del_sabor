@@ -49,3 +49,12 @@ E2E_BASE_URL=http://localhost:3000 E2E_PASSWORD=tu-clave npm run test:e2e
 ## Servicios externos
 
 Brevo y Cloudinary están encapsulados en `src/services`. Si sus variables no están configuradas, el sistema mantiene las operaciones principales y registra el estado de la integración sin exponer secretos al navegador.
+
+
+## Recorrido de demostración
+
+1. Abre una mesa y registra un pedido con una variante o un extra.
+2. Abre la pantalla de cocina y cambia el estado de un producto por estación.
+3. Solicita la cuenta, registra el cobro y revisa el movimiento de inventario y el reporte de ventas.
+
+Usa cuentas de prueba para los roles de mesero, cocina y caja. El menú QR permite consultar la oferta desde la mesa.

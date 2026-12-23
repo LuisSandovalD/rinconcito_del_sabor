@@ -8,18 +8,18 @@ export async function GET() {
     const zones = await db.zone.findMany({
       where: { active: true },
       orderBy: { sortOrder: "asc" },
-      include: {
+      select: { id: true, name: true,
         tables: {
           where: { active: true },
           orderBy: { number: "asc" },
-          include: {
+          select: { id: true, number: true, capacity: true, status: true,
             orders: {
               where: { status: { notIn: ["PAID", "CANCELLED", "VOIDED"] } },
               orderBy: { openedAt: "desc" },
               take: 1,
-              include: { waiter: true, items: true }
+              select: { id: true, number: true, status: true, total: true, sentAt: true, waiter: { select: { firstName: true, lastName: true } }, items: true }
             },
-            tableSessions: { where: { status: "OPEN" }, orderBy: { openedAt: "desc" }, take: 1 }
+            tableSessions: { where: { status: "OPEN" }, orderBy: { openedAt: "desc" }, take: 1, select: { openedAt: true, guestCount: true } }
           }
         }
       }

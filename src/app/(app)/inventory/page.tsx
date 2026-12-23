@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownRight, ArrowUpRight, Boxes, PencilLine, Search } from "lucide-react";
 import { toast } from "sonner";
+import { matchesSearch } from "@/lib/search";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, Input, NativeSelect, Pagination, PageHeader, Skeleton, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from "@/components/ui";
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, Input, NativeSelect, Pagination, PageHeader, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from "@/components/ui";
 
 type Ingredient = { id: string; name: string; unit: string; stock: string; minStock?: string; averageCost: string; movements: Array<{ id: string; type: string; quantity: string; createdAt: string }> };
 
@@ -18,7 +20,7 @@ export default function InventoryPage() {
   const [reason, setReason] = useState("");
   const [page, setPage] = useState(1);
 
-  const { data = [], isLoading } = useQuery({ queryKey: ["inventory"], queryFn: () => api<Ingredient[]>("/api/inventory") });
+  const { data = [], isLoading, isError, refetch } = useQuery({ queryKey: ["inventory"], queryFn: () => api<Ingredient[]>("/api/inventory") });
 
   const mutation = useMutation({
     mutationFn: () => api("/api/inventory", { method: "POST", body: JSON.stringify({ ingredientId: selected!.id, quantity, type, reason, idempotencyKey: crypto.randomUUID() }) }),
@@ -28,7 +30,7 @@ export default function InventoryPage() {
 
   const low = data.filter(item => item.minStock && Number(item.stock) <= Number(item.minStock));
   const value = data.reduce((sum, item) => sum + Number(item.stock) * Number(item.averageCost), 0);
-  const filtered = data.filter(item => item.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = data.filter(item => matchesSearch(search, item.name));
   const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -36,7 +38,9 @@ export default function InventoryPage() {
 
   const openMovement = (item: Ingredient) => { setSelected(item); setQuantity(0); setType("PURCHASE"); setReason(""); };
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Inventario" /><Skeleton className="h-[500px] rounded-xl" /></div>;
+  if (isError) return <div className="space-y-4"><PageHeader title="Inventario" /><QueryError retry={() => { void refetch(); }} /></div>;
+
+  if (isLoading) return <div className="space-y-4"><PageHeader title="Inventario" /><ModuleSkeleton stats={3} layout="table" /></div>;
 
   return (
     <div className="space-y-4">

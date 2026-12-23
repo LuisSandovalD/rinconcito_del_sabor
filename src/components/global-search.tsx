@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { matchesSearch } from "@/lib/search";
 import { Search, X, ArrowRight, Command } from "lucide-react";
 
 export function GlobalSearch({
   open,
+  permissions,
   onClose,
 }: {
   open: boolean;
+  permissions: string[];
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -41,43 +44,42 @@ export function GlobalSearch({
     {
       label: "Salón y mesas",
       keywords: "mesa salon terraza",
-      href: "/tables",
+      href: "/tables", permission: "tables.view",
     },
     {
       label: "Pedidos activos",
       keywords: "pedido orden",
-      href: "/orders",
+      href: "/orders", permission: "orders.view",
     },
     {
       label: "Pantalla de cocina",
       keywords: "cocina kds comanda",
-      href: "/kitchen",
+      href: "/kitchen", permission: "kitchen.view",
     },
     {
       label: "Cobrar cuentas",
       keywords: "caja pago cobrar",
-      href: "/cash",
+      href: "/cash", permission: "cash.view",
     },
     {
       label: "Productos y disponibilidad",
       keywords: "producto plato menu agotado",
-      href: "/products",
+      href: "/products", permission: "products.view",
     },
     {
       label: "Inventario",
       keywords: "stock ingrediente",
-      href: "/inventory",
+      href: "/inventory", permission: "inventory.view",
     },
     {
       label: "Reportes de ventas",
       keywords: "reporte venta estadistica",
-      href: "/reports",
+      href: "/reports", permission: "reports.view",
     },
-  ].filter((item) =>
-    `${item.label} ${item.keywords}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase())
-  );
+    { label: "Clientes", keywords: "cliente contacto", href: "/customers", permission: "customers.view" },
+    { label: "Mi perfil", keywords: "foto cuenta usuario", href: "/profile", permission: "" },
+    { label: "Inicio", keywords: "dashboard indicadores", href: "/dashboard", permission: "" },
+  ].filter(item => (!item.permission || permissions.includes(item.permission)) && matchesSearch(query, item.label, item.keywords));
 
   return (
     <div

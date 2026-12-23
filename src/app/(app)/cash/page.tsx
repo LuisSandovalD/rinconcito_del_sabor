@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, Calculator, CheckCircle2, CircleDollarSign, CreditCard, Landmark, Plus, ReceiptText, Search, Smartphone, WalletCards, X } from "lucide-react";
 import { toast } from "sonner";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api, elapsed, money } from "@/lib/client-api";
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, PageHeader, Separator, Skeleton, StatCard } from "@/components/ui";
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, PageHeader, Separator, StatCard } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 type Item = { id: string; productName: string; quantity: number; total: string };
@@ -32,8 +33,8 @@ export default function CashPage() {
   const [counted, setCounted] = useState(0);
   const [showClose, setShowClose] = useState(false);
 
-  const { data: cash, isLoading: cashLoading } = useQuery({ queryKey: ["cash"], queryFn: () => api<CashData>("/api/cash") });
-  const { data: orders = [], isLoading } = useQuery({ queryKey: ["orders", "cash"], queryFn: () => api<Order[]>("/api/orders?view=cash"), refetchInterval: 3000, refetchIntervalInBackground: true });
+  const { data: cash, isLoading: cashLoading, isError: cashError, refetch: reloadCash } = useQuery({ queryKey: ["cash"], queryFn: () => api<CashData>("/api/cash") });
+  const { data: orders = [], isLoading, isError, refetch } = useQuery({ queryKey: ["orders", "cash"], queryFn: () => api<Order[]>("/api/orders?view=cash"), refetchInterval: 3000, refetchIntervalInBackground: true });
 
   const visible = orders.filter(order => `${order.number} ${order.table?.number ?? ""}`.includes(search));
 
@@ -66,7 +67,9 @@ export default function CashPage() {
   const updateRow = (id: string, patch: Partial<PaymentRow>) => setPayments(rows => rows.map(row => row.id === id ? { ...row, ...patch } : row));
   const expected = useMemo(() => Number(cash?.session?.openingAmount ?? 0) + (cash?.session?.movements ?? []).reduce((sum, movement) => ["EXPENSE", "WITHDRAWAL", "REFUND"].includes(movement.type) ? sum - Number(movement.amount) : sum + Number(movement.amount), 0), [cash]);
 
-  if (cashLoading || isLoading) return <div className="space-y-4"><PageHeader title="Caja" /><div className="grid gap-3 sm:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton className="h-20 rounded-xl" key={i} />)}</div></div>;
+  if (cashError || isError) return <div className="space-y-4"><PageHeader title="Caja" /><QueryError retry={() => { void reloadCash(); void refetch(); }} /></div>;
+
+  if (cashLoading || isLoading) return <div className="space-y-4"><PageHeader title="Caja" /><ModuleSkeleton stats={3} layout="table" /></div>;
 
   if (!cash?.session) return (
     <div className="flex min-h-[calc(100dvh-120px)] items-center justify-center">

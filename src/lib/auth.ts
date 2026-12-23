@@ -54,6 +54,7 @@ export async function getCurrentUser() {
     email: session.user.email,
     name: `${session.user.firstName} ${session.user.lastName}`,
     firstName: session.user.firstName,
+    avatarUrl: session.user.avatarUrl,
     roles,
     permissions
   };

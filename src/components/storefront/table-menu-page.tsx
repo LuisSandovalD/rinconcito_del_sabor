@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { ThemeSwitcher } from "@/components/theme";
 import { ProductCard } from "@/components/storefront/product-card";
 import { TableOrderDrawer } from "@/components/storefront/table-order-drawer";
+import { matchesSearch } from "@/lib/search";
 import { api } from "@/lib/client-api";
 import type { StorefrontMenu, StorefrontProduct, TableOrderResult } from "@/components/storefront/types";
 
@@ -44,10 +45,9 @@ export function TableMenuPage({ tableNumber }: { tableNumber: number }) {
   const subtotal = lines.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
   const categories = useMemo(() => {
     if (!data) return [];
-    const term = search.trim().toLocaleLowerCase("es");
     return data.categories
       .filter(category => !activeCategory || category.id === activeCategory)
-      .map(category => ({ ...category, products: category.products.filter(product => !term || `${product.name} ${product.description ?? ""}`.toLocaleLowerCase("es").includes(term)) }))
+      .map(category => ({ ...category, products: category.products.filter(product => matchesSearch(search, product.name, product.description, category.name)) }))
       .filter(category => category.products.length);
   }, [activeCategory, data, search]);
 
@@ -95,14 +95,14 @@ export function TableMenuPage({ tableNumber }: { tableNumber: number }) {
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/90 px-3 py-3 backdrop-blur-xl dark:border-[#1b1c1e] dark:bg-[#07080a]/90 sm:px-6">
         <div className="mx-auto flex max-w-[1120px] items-center gap-3">
           <Link href="/" className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-500 hover:bg-neutral-100 dark:text-[#9c9c9d] dark:hover:bg-[#111214]"><ArrowLeft size={16} /><span className="hidden sm:inline">Volver a la carta</span></Link>
-          <span className="relative h-9 w-9 overflow-hidden rounded-lg bg-[#ff6363]"><Image src={data.settings.logoUrl || DEFAULT_LOGO} alt="" fill sizes="36px" className="object-contain p-0.5" /></span>
-          <div className="min-w-0"><p className="truncate text-sm font-semibold">{data.settings.tradeName}</p><p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[#ff6363]">Mesa {String(tableNumber).padStart(2, "0")}</p></div>
+          <span className="relative h-9 w-9 overflow-hidden rounded-lg bg-neutral-200 dark:bg-neutral-800"><Image src={data.settings.logoUrl || DEFAULT_LOGO} alt="" fill sizes="36px" className="object-contain p-0.5" /></span>
+          <div className="min-w-0"><p className="truncate text-sm font-semibold">{data.settings.tradeName}</p><p className="font-mono text-[9px] uppercase tracking-[0.1em] text-neutral-500">Mesa {String(tableNumber).padStart(2, "0")}</p></div>
           <div className="ml-auto flex items-center gap-2"><ThemeSwitcher /><button type="button" onClick={() => setDrawerOpen(true)} className="flex h-9 items-center gap-2 rounded-lg bg-neutral-900 px-3 text-sm font-semibold text-white dark:bg-[#e6e6e6] dark:text-[#454647]"><ShoppingBag size={15} /><span className="hidden sm:inline">Pedido</span>{cartCount > 0 && <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] dark:bg-black/10">{cartCount}</span>}</button></div>
         </div>
       </header>
 
       <section className="mx-auto max-w-[1120px] px-4 pb-24 pt-12 sm:px-6 sm:pt-16">
-        <div className="max-w-2xl"><p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#ff6363]">Carta de la mesa {tableNumber}</p><h1 className="mt-3 text-4xl font-medium tracking-tight sm:text-5xl">¿Qué se te antoja?</h1><p className="mt-4 text-base leading-7 text-neutral-500 dark:text-[#9c9c9d]">Agrega tus platos y envíalos directamente a cocina. No necesitas una cuenta porque el QR ya identificó de forma segura esta mesa.</p></div>
+        <div className="max-w-2xl"><p className="font-mono text-[10px] uppercase tracking-[0.1em] text-neutral-500">Carta de la mesa {tableNumber}</p><h1 className="mt-3 text-4xl font-medium tracking-tight sm:text-5xl">¿Qué se te antoja?</h1><p className="mt-4 text-base leading-7 text-neutral-500 dark:text-[#9c9c9d]">Agrega tus platos y envíalos directamente a cocina. No necesitas una cuenta porque el QR ya identificó de forma segura esta mesa.</p></div>
 
         <div className="mt-10 max-w-xl"><div className="relative"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" /><input value={search} onChange={event => { setSearch(event.target.value); setActiveCategory(null); }} placeholder="Buscar en la carta..." className="h-11 w-full rounded-lg border border-neutral-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-neutral-500 dark:border-[#363739] dark:bg-[#111214] dark:text-white" /></div></div>
         <div className="mt-5 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -127,5 +127,5 @@ function CategoryButton({ active, onClick, label, icon }: { active: boolean; onC
 }
 
 function ErrorState({ message }: { message: string }) {
-  return <main className="flex min-h-dvh items-center justify-center bg-neutral-50 px-5 text-center dark:bg-[#040506] dark:text-white"><div><Fish className="mx-auto text-[#ff6363]" size={28} /><h1 className="mt-5 text-2xl font-medium">No pudimos abrir esta mesa</h1><p className="mt-2 text-sm text-neutral-500 dark:text-[#9c9c9d]">{message}</p><Link href="/menu" className="mt-6 inline-flex h-11 items-center rounded-lg bg-neutral-900 px-5 text-sm font-semibold text-white dark:bg-[#e6e6e6] dark:text-[#454647]">Cómo pedir con QR</Link></div></main>;
+  return <main className="flex min-h-dvh items-center justify-center bg-neutral-50 px-5 text-center dark:bg-[#040506] dark:text-white"><div><Fish className="mx-auto text-neutral-500" size={28} /><h1 className="mt-5 text-2xl font-medium">No pudimos abrir esta mesa</h1><p className="mt-2 text-sm text-neutral-500 dark:text-[#9c9c9d]">{message}</p><Link href="/menu" className="mt-6 inline-flex h-11 items-center rounded-lg bg-neutral-900 px-5 text-sm font-semibold text-white dark:bg-[#e6e6e6] dark:text-[#454647]">Cómo pedir con QR</Link></div></main>;
 }

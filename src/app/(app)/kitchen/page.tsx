@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, ChefHat, Clock3, Flame, Maximize, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { api, elapsed } from "@/lib/client-api";
-import { Button, EmptyState, Skeleton } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { KitchenSkeleton, QueryError } from "@/components/module-states";
 import { useConnection } from "@/components/providers";
 
 type Item = { id: string; productName: string; quantity: number; status: string; notes?: string | null; modifiers: Array<{ name: string }>; product: { station?: { id: string; name: string } | null } };
@@ -25,9 +26,9 @@ export default function KitchenPage() {
   const [sound, setSound] = useState(true);
   const previousItems = useRef<Set<string> | undefined>(undefined);
 
-  const { data: orders = [], isLoading } = useQuery({
+  const { data: orders = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["orders", "kitchen"],
-    queryFn: () => api<Order[]>("/api/orders?view=kitchen"),
+    queryFn: ({ signal }) => api<Order[]>("/api/orders?view=kitchen", { signal }),
     refetchInterval: 2000,
     refetchIntervalInBackground: true,
     refetchOnReconnect: "always",
@@ -44,7 +45,7 @@ export default function KitchenPage() {
   }, []);
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isError) return;
     const currentItems = new Set(orders.flatMap(order => order.items.map(item => item.id)));
     if (previousItems.current && [...currentItems].some(id => !previousItems.current?.has(id)) && sound) {
       let context: AudioContext | undefined;
@@ -64,22 +65,26 @@ export default function KitchenPage() {
       }
     }
     previousItems.current = currentItems;
-  }, [orders, sound, isLoading]);
+  }, [orders, sound, isLoading, isError]);
 
   const stations = useMemo(() => [...new Map(orders.flatMap(order => order.tickets.map(ticket => [ticket.station.id, ticket.station.name] as const))).entries()], [orders]);
   const filtered = useMemo(() => orders.map(order => ({ ...order, items: station === "all" ? order.items : order.items.filter(item => item.product.station?.id === station) })).filter(order => order.items.length), [orders, station]);
 
   const mutation = useMutation({
-    mutationFn: ({ url, body }: { url: string; body?: object }) => api(url, { method: "PATCH", ...(body ? { body: JSON.stringify(body) } : {}) }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["orders"] }),
+    mutationFn: ({ url, body }: { url: string; body?: object }) => api<Order>(url, { method: "PATCH", ...(body ? { body: JSON.stringify(body) } : {}) }),
+    onSuccess: result => {
+      if (result?.id) client.setQueryData<Order[]>(["orders", "kitchen"], previous => previous?.map(order => order.id === result.id ? { ...order, status: result.status, items: order.items.map(item => ({ ...item, status: result.items.find(row => row.id === item.id)?.status ?? item.status })) } : order));
+      void client.invalidateQueries({ queryKey: ["orders"] });
+    },
     onError: error => toast.error(error.message)
   });
 
   const markAll = async (order: Order) => {
     const pending = order.items.filter(item => item.status !== "READY" && item.status !== "DELIVERED");
+    if (!pending.length) return;
     try {
-      for (const item of pending) await mutation.mutateAsync({ url: `/api/orders/${order.id}/items/${item.id}/ready` });
-      toast.success(`Pedido #${order.number} listo para entregar.`);
+      const result = await mutation.mutateAsync({ url: `/api/orders/${order.id}/items/ready`, body: { itemIds: pending.map(item => item.id) } });
+      toast.success(result.status === "READY" ? `Pedido #${order.number} listo para entregar.` : "Platos de la estación listos.");
     } catch {
       // El error se notifica desde onError.
     }
@@ -114,8 +119,8 @@ export default function KitchenPage() {
       </header>
 
       <div className="p-2">
-        {isLoading ? (
-          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[420px] rounded-lg bg-neutral-900" />)}</div>
+        {isError && !orders.length ? <QueryError retry={() => void refetch()} /> : isLoading ? (
+          <KitchenSkeleton />
         ) : !filtered.length ? (
           <div className="mt-8"><EmptyState icon={<ChefHat />} title="Cocina al día" detail="Las nuevas comandas aparecerán aquí automáticamente." /></div>
         ) : (
@@ -123,9 +128,9 @@ export default function KitchenPage() {
             {filtered.map(order => {
               const minutes = elapsed(order.sentAt);
               const done = order.items.filter(item => ["READY", "DELIVERED"].includes(item.status)).length;
-              const urgent = minutes >= 20;
-              const warning = minutes >= 10;
               const ready = order.status === "READY";
+              const urgent = !ready && minutes >= 20;
+              const warning = !ready && minutes >= 10;
               const progress = Math.round(done / Math.max(order.items.length, 1) * 100);
 
               return (
@@ -154,7 +159,7 @@ export default function KitchenPage() {
                   </div>
                   <footer className="flex items-center gap-2 px-3 py-2">
                     <div className="min-w-0 flex-1"><span className="block text-[9px] text-neutral-500">MESERO</span><strong className="block truncate text-xs font-medium text-neutral-300">{order.waiter?.firstName ?? "Equipo"}</strong></div>
-                    {order.status === "SENT" ? <Button loading={mutation.isPending} onClick={() => mutation.mutate({ url: `/api/orders/${order.id}/status`, body: { action: "start" } })} className="h-8 gap-1 rounded-md px-3 text-xs"><Flame size={13} />Iniciar</Button> : ready ? <div className="flex h-8 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 text-xs text-neutral-300"><BellRing size={13} />Listo</div> : <Button loading={mutation.isPending} onClick={() => void markAll(order)} className="h-8 gap-1 rounded-md px-3 text-xs"><Check size={13} />Todo listo</Button>}
+                    {order.status === "SENT" ? <Button loading={mutation.isPending} onClick={() => mutation.mutate({ url: `/api/orders/${order.id}/status`, body: { action: "start" } })} className="h-8 gap-1 rounded-md px-3 text-xs"><Flame size={13} />Iniciar</Button> : (ready || done === order.items.length) ? <div className="flex h-8 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 text-xs text-neutral-300"><BellRing size={13} />Listo</div> : <Button loading={mutation.isPending} onClick={() => void markAll(order)} className="h-8 gap-1 rounded-md px-3 text-xs"><Check size={13} />Todo listo</Button>}
                   </footer>
                 </article>
               );

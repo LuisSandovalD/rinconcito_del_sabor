@@ -159,7 +159,7 @@ export async function createOrExtendOrder(input: CreateOrderInput, actorId?: str
 export async function getOrder(id: string) {
   const order = await db.order.findUnique({
     where: { id },
-    include: { table: true, waiter: true, items: { include: { modifiers: true, product: { include: { station: true } } } }, tickets: { include: { station: true } } }
+    include: { table: true, waiter: { select: { id: true, firstName: true, lastName: true } }, items: { include: { modifiers: true, product: { include: { station: true } } } }, tickets: { include: { station: true } } }
   });
   if (!order) throw new NotFoundError("Pedido no encontrado.");
   return order;
@@ -213,28 +213,35 @@ export async function updateOrderStatus(orderId: string, action: "approve" | "st
   return getOrder(orderIdResult);
 }
 
-export async function markOrderItemReady(orderId: string, itemId: string, actorId: string) {
-  await db.$transaction(async tx => {
-    const item = await tx.orderItem.findFirst({ where: { id: itemId, orderId }, include: { order: true, product: true } });
-    if (!item) throw new NotFoundError("Producto del pedido no encontrado.");
-    if (!["SENT", "RECEIVED", "PREPARING", "PARTIALLY_READY"].includes(item.order.status)) throw new ConflictError("Este pedido no está habilitado para preparación.");
-    if (item.status === "READY" || item.status === "DELIVERED") return;
-    await tx.orderItem.update({ where: { id: itemId }, data: { status: "READY", readyAt: new Date() } });
+export async function markOrderItemsReady(orderId: string, itemIds: string[], actorId: string) {
+  const result = await db.$transaction(async tx => {
+    const order = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, status: true, tableId: true, waiterId: true, number: true } });
+    if (!order) throw new NotFoundError("Pedido no encontrado.");
+    const items = await tx.orderItem.findMany({ where: { id: { in: itemIds }, orderId }, select: { id: true, status: true, product: { select: { stationId: true } } } });
+    if (items.length !== new Set(itemIds).size) throw new NotFoundError("Producto del pedido no encontrado.");
+    const pending = items.filter(item => !["READY", "DELIVERED", "CANCELLED"].includes(item.status));
+    if (!pending.length) return { ready: false, changed: false };
+    if (!["SENT", "RECEIVED", "PREPARING", "PARTIALLY_READY"].includes(order.status)) throw new ConflictError("Este pedido no está habilitado para preparación.");
+    const readyAt = new Date();
+    await tx.orderItem.updateMany({ where: { orderId, id: { in: pending.map(item => item.id) } }, data: { status: "READY", readyAt } });
     const remaining = await tx.orderItem.count({ where: { orderId, status: { notIn: ["READY", "DELIVERED", "CANCELLED"] } } });
     const newStatus = remaining === 0 ? "READY" : "PARTIALLY_READY";
-    await tx.order.update({ where: { id: orderId }, data: { status: newStatus, readyAt: remaining === 0 ? new Date() : undefined, version: { increment: 1 } } });
-    if (item.order.tableId) await tx.restaurantTable.update({ where: { id: item.order.tableId }, data: { status: newStatus, version: { increment: 1 } } });
-
-    if (item.product.stationId) {
-      const stationRemaining = await tx.orderItem.count({ where: { orderId, product: { stationId: item.product.stationId }, status: { notIn: ["READY", "DELIVERED", "CANCELLED"] } } });
-      await tx.kitchenTicket.update({ where: { orderId_stationId: { orderId, stationId: item.product.stationId } }, data: { status: stationRemaining === 0 ? "READY" : "PARTIALLY_READY", readyAt: stationRemaining === 0 ? new Date() : undefined } });
+    await tx.order.update({ where: { id: orderId }, data: { status: newStatus, readyAt: remaining === 0 ? readyAt : undefined, version: { increment: 1 } } });
+    if (order.tableId) await tx.restaurantTable.update({ where: { id: order.tableId }, data: { status: newStatus, version: { increment: 1 } } });
+    const stations = new Set(pending.flatMap(item => item.product.stationId ? [item.product.stationId] : []));
+    for (const stationId of stations) {
+      const stationRemaining = await tx.orderItem.count({ where: { orderId, product: { stationId }, status: { notIn: ["READY", "DELIVERED", "CANCELLED"] } } });
+      await tx.kitchenTicket.updateMany({ where: { orderId, stationId }, data: { status: stationRemaining === 0 ? "READY" : "PARTIALLY_READY", readyAt: stationRemaining === 0 ? readyAt : undefined } });
     }
-    if (remaining === 0) {
-      await tx.notification.create({ data: { userId: item.order.waiterId, orderId, title: `Pedido #${item.order.number} listo`, message: "El pedido está listo para entregar.", level: "IMPORTANT" } });
-    }
-    await recordAudit(tx, { userId: actorId, action: "ORDER_ITEM_READY", module: "kitchen", entity: "OrderItem", entityId: itemId, before: { status: item.status }, after: { status: "READY" } });
-  });
-  await publishRealtimeEvent({ resource: "orders", action: "status_changed", id: orderId });
-  await publishRealtimeEvent({ resource: "notifications", action: "created" });
+    if (remaining === 0) await tx.notification.create({ data: { userId: order.waiterId, orderId, title: `Pedido #${order.number} listo`, message: "El pedido está listo para entregar.", level: "IMPORTANT" } });
+    for (const item of pending) await recordAudit(tx, { userId: actorId, action: "ORDER_ITEM_READY", module: "kitchen", entity: "OrderItem", entityId: item.id, before: { status: item.status }, after: { status: "READY" } });
+    return { ready: remaining === 0, changed: true };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  if (result.changed) await publishRealtimeEvent({ resource: "orders", action: "status_changed", id: orderId });
+  if (result.ready) await publishRealtimeEvent({ resource: "notifications", action: "created" });
   return getOrder(orderId);
+}
+
+export async function markOrderItemReady(orderId: string, itemId: string, actorId: string) {
+  return markOrderItemsReady(orderId, [itemId], actorId);
 }

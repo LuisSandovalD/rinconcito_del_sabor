@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +13,7 @@ type LoginResult = { kind: "customer"; name: string } | { kind: "staff"; name: s
 
 export function UnifiedLoginForm() {
   const router = useRouter();
+  const client = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -22,6 +24,7 @@ export function UnifiedLoginForm() {
     setLoading(true);
     try {
       const result = await api<LoginResult>("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email, password }) });
+      client.clear();
       const requested = new URLSearchParams(window.location.search).get("next");
       if (result.kind === "customer") {
         toast.success(`Bienvenido, ${result.name.split(/\s+/)[0]}.`);

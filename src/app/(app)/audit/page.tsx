@@ -3,19 +3,23 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, Clock3, Search, ShieldCheck, UserRound } from "lucide-react";
+import { matchesSearch } from "@/lib/search";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
-import { Alert, AlertDescription, Badge, EmptyState, Input, Pagination, PageHeader, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
+import { Alert, AlertDescription, Badge, EmptyState, Input, Pagination, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 
 type Log = { id: string; action: string; module: string; entity?: string; entityId?: string; metadata?: Record<string, unknown>; createdAt: string; user?: { firstName: string; lastName: string } | null };
 
 export default function AuditPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const { data = [], isLoading } = useQuery({ queryKey: ["audit"], queryFn: () => api<Log[]>("/api/audit") });
+  const { data = [], isLoading, isError, refetch } = useQuery({ queryKey: ["audit"], queryFn: () => api<Log[]>("/api/audit") });
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Auditoría" /><Skeleton className="h-[500px] rounded-xl" /></div>;
+  if (isError) return <div className="space-y-4"><PageHeader title="Auditoría" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  const filtered = data.filter(log => `${log.action} ${log.module} ${log.user?.firstName ?? ""} ${log.user?.lastName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  if (isLoading) return <div className="space-y-4"><PageHeader title="Auditoría" /><ModuleSkeleton stats={0} layout="table" /></div>;
+
+  const filtered = data.filter(log => matchesSearch(search, log.action, log.module, log.user?.firstName, log.user?.lastName));
   const pageSize = 12;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);

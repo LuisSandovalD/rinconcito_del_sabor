@@ -3,16 +3,17 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Archive, BarChart3, Bike, ChefHat, ChevronLeft, CircleDollarSign, ClipboardList, Command, LayoutDashboard, LogOut, Menu, PackageOpen, Search, Settings, TableProperties, UsersRound, UtensilsCrossed, X } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
 import { useConnection } from "@/components/providers";
 import { GlobalSearch } from "@/components/global-search";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { ThemeSwitcher } from "@/components/theme";
 
-type Session = { id: string; name: string; firstName: string; roles: string[]; permissions: string[] } | null;
+type Session = { id: string; name: string; firstName: string; roles: string[]; permissions: string[]; avatarUrl?: string | null } | null;
 
 const LOGO_URL = "https://res.cloudinary.com/dgaq5afjl/image/upload/v1791823997/62ecbf28-81d2-4018-ad8e-ea743b7dcbc6.png";
 
@@ -26,19 +27,21 @@ const nav = [
   { href: "/inventory", label: "Inventario", icon: PackageOpen, permission: "inventory.view" },
   { href: "/operations", label: "Reservas y delivery", icon: Bike, permission: "delivery.view" },
   { href: "/reports", label: "Reportes", icon: BarChart3, permission: "reports.view" },
+  { href: "/customers", label: "Clientes", icon: UsersRound, permission: "customers.view" },
   { href: "/users", label: "Usuarios y roles", icon: UsersRound, permission: "users.view" },
   { href: "/audit", label: "Auditoría", icon: Archive, permission: "audit.view" },
   { href: "/settings", label: "Configuración", icon: Settings, permission: "settings.view" }
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, initialSession }: { children: React.ReactNode; initialSession: NonNullable<Session> }) {
   const path = usePathname();
   const router = useRouter();
+  const client = useQueryClient();
   const connection = useConnection();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const { data: session } = useQuery({ queryKey: ["session"], queryFn: () => api<Session>("/api/auth/session") });
+  const { data: session } = useQuery({ queryKey: ["session"], queryFn: () => api<Session>("/api/auth/session"), initialData: initialSession });
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -51,10 +54,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  const filteredNav = nav.filter(item => session?.permissions.includes(item.permission));
+  useEffect(() => {
+    if (initialSession.permissions.includes("products.view")) void client.prefetchQuery({ queryKey: ["products", "available"], queryFn: () => api("/api/products?available=true") });
+    if (initialSession.permissions.includes("customers.view")) void client.prefetchQuery({ queryKey: ["customers"], queryFn: () => api("/api/customers") });
+  }, [client, initialSession]);
+
+  const filteredNav = nav.filter(item => session && (item.href === "/dashboard" || (item.href === "/operations" && session.permissions.includes("reservations.view")) || session.permissions.includes(item.permission)));
 
   const logout = async () => {
     await api("/api/auth/logout", { method: "POST" });
+    client.clear();
     router.replace("/login");
     router.refresh();
   };
@@ -67,6 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="fixed right-3 top-3 z-50 flex items-center gap-1.5">
           <div className="flex h-8 items-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 text-[11px] text-neutral-400"><span className={cn("h-1.5 w-1.5 rounded-full", connection === "connected" ? "bg-emerald-500" : connection === "offline" ? "bg-red-500" : "bg-amber-500")} />{connection === "connected" ? "En vivo" : connectionLabel}</div>
           <ThemeSwitcher className="border-neutral-800 bg-neutral-900" />
+          <Link href="/profile" aria-label="Mi perfil"><ProfileAvatar name={session?.name ?? ""} url={session?.avatarUrl} size={30} /></Link>
           <Link href="/dashboard" className="flex h-8 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900 px-3 text-xs text-neutral-300 hover:text-white">Salir</Link>
         </div>
         {children}
@@ -102,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="border-t border-neutral-100 p-2 dark:border-neutral-800">
-          {!collapsed && <div className="mb-1 px-3 py-2"><strong className="block truncate text-sm font-medium text-neutral-900 dark:text-white">{session?.name ?? "Cargando..."}</strong><span className="block truncate text-xs capitalize text-neutral-400">{session?.roles[0]?.toLowerCase() ?? "usuario"}</span></div>}
+          <Link href="/profile" className="mb-1 flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-900" title="Mi perfil"><ProfileAvatar name={session?.name ?? ""} url={session?.avatarUrl} />{!collapsed && <div className="min-w-0"><strong className="block truncate text-sm font-medium text-neutral-900 dark:text-white">{session?.name ?? "Cargando..."}</strong><span className="block truncate text-xs capitalize text-neutral-400">{session?.roles[0]?.toLowerCase() ?? "usuario"}</span></div>}</Link>
           <button type="button" onClick={logout} title="Cerrar sesión" className={cn("flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-white", collapsed && "lg:justify-center lg:px-0")}><LogOut size={17} />{!collapsed && <span>Cerrar sesión</span>}</button>
         </div>
 
@@ -113,18 +123,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white/95 px-4 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-5">
           <button type="button" onClick={() => setMobileOpen(true)} aria-label="Abrir menú" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-900 lg:hidden"><Menu size={19} /></button>
 
-          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-left text-sm text-neutral-400 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800 sm:max-w-sm"><Search size={15} /><span className="truncate">Buscar mesa, pedido o producto...</span><kbd className="ml-auto hidden items-center gap-1 rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[9px] text-neutral-400 dark:border-neutral-700 dark:bg-neutral-950 sm:flex"><Command size={10} />K</kbd></button>
+          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-left text-sm text-neutral-400 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800 sm:max-w-sm"><Search size={15} /><span className="truncate">Buscar módulos...</span><kbd className="ml-auto hidden items-center gap-1 rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[9px] text-neutral-400 dark:border-neutral-700 dark:bg-neutral-950 sm:flex"><Command size={10} />K</kbd></button>
 
           <div className="ml-auto flex items-center gap-1">
             <span className="hidden items-center gap-1.5 text-xs text-neutral-400 sm:flex"><span className={cn("h-1.5 w-1.5 rounded-full", connection === "connected" ? "bg-emerald-500" : connection === "offline" ? "bg-red-500" : "bg-amber-500")} />{connectionLabel}</span>
             <ThemeSwitcher />
+            <Link href="/profile" aria-label="Mi perfil"><ProfileAvatar name={session?.name ?? ""} url={session?.avatarUrl} size={32} /></Link>
           </div>
         </header>
 
         <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-5 lg:p-6">{children}</main>
       </div>
 
-      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <GlobalSearch permissions={session?.permissions ?? []} open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }

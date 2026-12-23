@@ -13,13 +13,13 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 20_000,
       retry: 1,
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: true,
       refetchOnReconnect: "always"
     }
   }
 });
 
-function RealtimeBridge({ children }: { children: React.ReactNode }) {
+export function RealtimeBridge({ children }: { children: React.ReactNode }) {
   const client = useQueryClient();
   const [connection, setConnection] = useState<ConnectionState>("reconnecting");
 
@@ -30,14 +30,14 @@ function RealtimeBridge({ children }: { children: React.ReactNode }) {
 
     const connect = async () => {
       if (!navigator.onLine) { setConnection("offline"); return; }
-      const sessionResponse = await fetch("/api/auth/session", { cache: "no-store" });
-      const sessionBody = await sessionResponse.json() as { data?: unknown };
-      if (!sessionBody.data || disposed) { setConnection("connected"); return; }
+      if (disposed) return;
       setConnection("reconnecting");
       source?.close();
       source = new EventSource("/api/realtime");
       source.onopen = () => {
         setConnection("connected");
+        void client.invalidateQueries({ queryKey: ["orders"] });
+        void client.invalidateQueries({ queryKey: ["tables"] });
         if (reconnectTimer) clearTimeout(reconnectTimer);
       };
       source.onerror = () => {
@@ -60,7 +60,7 @@ function RealtimeBridge({ children }: { children: React.ReactNode }) {
       });
     };
     const online = () => { void connect(); };
-    const offline = () => setConnection("offline");
+    const offline = () => { source?.close(); setConnection("offline"); };
     window.addEventListener("online", online); window.addEventListener("offline", offline);
     void connect();
     return () => { disposed = true; source?.close(); if (reconnectTimer) clearTimeout(reconnectTimer); window.removeEventListener("online", online); window.removeEventListener("offline", offline); };
@@ -73,7 +73,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => { if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js"); }, []);
   return (
     <QueryClientProvider client={queryClient}>
-      <RealtimeBridge>{children}</RealtimeBridge>
+      {children}
       <Toaster richColors position="top-right" closeButton />
     </QueryClientProvider>
   );

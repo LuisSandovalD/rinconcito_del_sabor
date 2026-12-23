@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
+import { matchesSearch } from "@/lib/search";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
-import { Badge, Button, Input, Pagination, PageHeader, Skeleton, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
+import { Badge, Button, Input, Pagination, PageHeader, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 import { CreateUserDialog, type UserRoleOption } from "@/components/users/create-user-dialog";
 
 type User = { id: string; email: string; firstName: string; lastName: string; status: "ACTIVE" | "DISABLED" | "LOCKED"; lastLoginAt?: string; roles: Array<{ role: { id: string; name: string } }> };
@@ -17,7 +19,7 @@ export default function UsersPage() {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery({ queryKey: ["users"], queryFn: () => api<{ users: User[]; roles: Role[] }>("/api/users") });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["users"], queryFn: () => api<{ users: User[]; roles: Role[] }>("/api/users") });
 
   const status = useMutation({
     mutationFn: ({ id, value }: { id: string; value: User["status"] }) => api(`/api/users/${id}`, { method: "PATCH", body: JSON.stringify({ status: value }) }),
@@ -25,9 +27,11 @@ export default function UsersPage() {
     onError: error => toast.error(error.message)
   });
 
-  if (isLoading || !data) return <div className="space-y-4"><PageHeader title="Usuarios y roles" /><Skeleton className="h-[500px] rounded-xl" /></div>;
+  if (isError) return <div className="space-y-4"><PageHeader title="Usuarios y roles" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  const filteredUsers = data.users.filter(user => `${user.firstName} ${user.lastName} ${user.email}`.toLowerCase().includes(search.toLowerCase()));
+  if (isLoading || !data) return <div className="space-y-4"><PageHeader title="Usuarios y roles" /><ModuleSkeleton stats={3} layout="table" /></div>;
+
+  const filteredUsers = data.users.filter(user => matchesSearch(search, user.firstName, user.lastName, user.email));
   const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
   const safePage = Math.min(page, totalPages);

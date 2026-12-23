@@ -24,7 +24,7 @@ export async function GET() {
     await requirePermission("delivery.view");
     return ok(await db.order.findMany({
       where: { type: { in: ["TAKEAWAY", "DELIVERY"] }, status: { notIn: ["PAID", "CANCELLED", "VOIDED"] } },
-      include: { items: true, delivery: true, waiter: true },
+      include: { items: true, delivery: true, waiter: { select: { id: true, firstName: true, lastName: true } } },
       orderBy: { openedAt: "desc" }
     }));
   } catch (error) {

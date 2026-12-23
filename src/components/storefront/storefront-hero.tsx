@@ -1,103 +1,27 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Clock3, Command, Search, Sparkles } from "lucide-react";
+import { ArrowRight, Search, UtensilsCrossed } from "lucide-react";
 import { money } from "@/lib/client-api";
+import { matchesSearch } from "@/lib/search";
 import type { StorefrontProduct } from "@/components/storefront/types";
 
-export function StorefrontHero({ name, featured, search, onSearch }: { name: string; featured: StorefrontProduct[]; search: string; onSearch: (value: string) => void }) {
-  return (
-    <section id="inicio" className="relative isolate min-h-[820px] overflow-hidden border-b border-neutral-200 bg-neutral-50 px-4 pb-24 dark:border-neutral-800 dark:bg-neutral-950 sm:px-6 sm:pt-25 pt-32">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-neutral-200 dark:bg-neutral-800" />
-
-      <div className="relative mx-auto max-w-[960px] text-center">
-        <div className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300">
-          <Sparkles size={12} />
-          Cocina marina · Pedido directo
-        </div>
-
-        <h1 className="mx-auto mt-8 max-w-4xl text-[44px] font-semibold leading-[1.05] tracking-tight text-neutral-950 dark:text-white sm:text-[64px]">
-          Tu antojo del mar,
-          <br />
-          <span className="font-normal text-neutral-500 dark:text-neutral-400">a unos comandos de distancia.</span>
-        </h1>
-
-        <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-neutral-600 dark:text-neutral-400">
-          Explora la carta de {name}. Para delivery o recojo inicia sesión; si estás en el restaurante, escanea el QR colocado en tu mesa para pedir sin elegirla manualmente.
-        </p>
-
-        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <a href="#carta" className="flex h-11 items-center justify-center gap-2 rounded-lg bg-neutral-900 px-5 text-sm font-medium text-white transition hover:bg-neutral-700 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200">
-            Ver la carta <ArrowRight size={15} />
-          </a>
-          <Link href="/menu" className="flex h-11 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-900">
-            Cómo pedir desde mi mesa <ArrowRight size={14} />
-          </Link>
-        </div>
-
-        <div className="relative mx-auto mt-16 max-w-[760px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-[0_20px_60px_rgba(0,0,0,0.05)] dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-[0_20px_60px_rgba(0,0,0,0.2)]">
-          <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 dark:border-neutral-800 dark:bg-neutral-950">
-            <Search size={17} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-            <input
-              value={search}
-              onChange={event => onSearch(event.target.value)}
-              placeholder="Buscar ceviche, arroz con mariscos..."
-              aria-label="Buscar platos"
-              className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-neutral-900 outline-none placeholder:text-neutral-400 dark:text-white dark:placeholder:text-neutral-500"
-            />
-            <span className="hidden items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 font-mono text-[10px] text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 sm:flex">
-              <Command size={10} />K
-            </span>
-          </div>
-
-          <div className="mt-2 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
-            <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400">Sabores destacados de hoy</span>
-              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{featured.length} sugerencias</span>
-            </div>
-
-            {featured.slice(0, 3).map((product, index) => (
-              <a
-                key={product.id}
-                href="#carta"
-                className={`group grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-900 ${index > 0 ? "border-t border-neutral-100 dark:border-neutral-800" : ""}`}
-              >
-                <span className="relative h-11 w-11 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900">
-                  {product.imageUrl && (
-                    <Image src={product.imageUrl} alt={product.name} fill sizes="44px" className="object-cover" />
-                  )}
-                </span>
-
-                <span className="min-w-0">
-                  <strong className="block truncate text-sm font-medium text-neutral-900 dark:text-white">{product.name}</strong>
-                  <span className="mt-1 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                    <Clock3 size={12} />
-                    {product.estimatedMinutes ?? 15} min · Preparado al momento
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-2 sm:gap-3">
-                  <strong className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">{money(product.price)}</strong>
-                  <ArrowRight size={14} className="text-neutral-400 transition-transform group-hover:translate-x-0.5 dark:text-neutral-500" />
-                </span>
-              </a>
-            ))}
-
-            {featured.length === 0 && (
-              <p className="px-4 py-8 text-sm text-neutral-500 dark:text-neutral-400">
-                No hay productos destacados disponibles por el momento.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
-          <span>Desde 20 min</span>
-          <span aria-hidden="true">·</span>
-          <span>Delivery y recojo con cuenta</span>
-          <span aria-hidden="true">·</span>
-          <span>Pedido en mesa solo mediante QR</span>
-        </div>
+export function StorefrontHero({ name, featured, catalog, search, onSearch }: { name: string; featured: StorefrontProduct[]; catalog: StorefrontProduct[]; search: string; onSearch: (value: string) => void }) {
+  const hero = featured.find(product => product.imageUrl) ?? featured[0];
+  const matches = catalog.filter(product => matchesSearch(search, product.name, product.description));
+  return <section id="inicio" className="border-b border-neutral-200 bg-[#f7f5f0] px-5 pb-12 pt-28 dark:border-neutral-800 dark:bg-neutral-950 sm:px-8 sm:pb-20 lg:px-12">
+    <div className="mx-auto grid max-w-[1440px] items-center gap-12 lg:grid-cols-[1fr_0.9fr] lg:gap-16">
+      <div className="max-w-2xl">
+        <p className="mb-5 text-sm tracking-[0.15em] text-neutral-500 uppercase">{name} · Cocina peruana</p>
+        <h1 className="text-5xl font-normal leading-[1.04] tracking-tight text-neutral-950 dark:text-white sm:text-6xl xl:text-7xl">El sabor del mar,<br /><span className="italic text-neutral-500">en cada encuentro.</span></h1>
+        <p className="mt-6 max-w-lg text-lg leading-relaxed text-neutral-600 dark:text-neutral-400">Descubre nuestra carta y disfruta tus platos favoritos, preparados al momento para compartir en el restaurante, recoger o recibir en casa.</p>
+        <div className="mt-8 flex flex-wrap gap-3"><a href="#carta" className="inline-flex items-center gap-3 rounded-md bg-neutral-900 px-6 py-3 text-base text-white hover:bg-neutral-700 dark:bg-white dark:text-neutral-900">Explorar la carta <ArrowRight size={17} /></a><Link href="/menu" className="inline-flex items-center gap-2 rounded-md border border-neutral-300 px-5 py-3 text-base dark:border-neutral-700">Pedir desde mi mesa <ArrowRight size={15} /></Link></div>
+        <form className="mt-8" onSubmit={event => { event.preventDefault(); document.getElementById("carta")?.scrollIntoView({ behavior: "smooth" }); }}><label className="flex min-h-12 items-center gap-3 rounded-lg border border-neutral-300 bg-white px-4 focus-within:border-neutral-500 dark:border-neutral-700 dark:bg-neutral-900"><Search size={19} className="shrink-0 text-neutral-500" /><input aria-label="Buscar platos" value={search} onChange={event => onSearch(event.target.value)} placeholder="Buscar ceviche, arroz con mariscos…" className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none" /><button type="submit" className="text-sm font-medium text-neutral-600 hover:underline dark:text-neutral-300">Ver carta</button></label></form>
+        {search && <div className="mt-2 rounded-lg bg-white p-2 dark:bg-neutral-900">{matches.slice(0, 5).map(product => <a key={product.id} href="#carta" className="flex justify-between gap-3 rounded p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800"><span>{product.name}</span><strong>{money(product.price)}</strong></a>)}<a href="#carta" className="block p-2 text-sm underline">{matches.length ? `Ver ${matches.length} resultados en la carta` : "Sin coincidencias. Ver carta."}</a></div>}
       </div>
-    </section>
-  );
+      <div className="relative overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="relative aspect-[5/4] w-full">{hero?.imageUrl ? <Image src={hero.imageUrl} alt={hero.name} fill priority sizes="(max-width: 1024px) 100vw, 48vw" className="object-cover" /> : <div className="grid h-full place-items-center text-neutral-400"><UtensilsCrossed size={66} strokeWidth={0.8} /></div>}</div>
+        {hero && <div className="flex items-center justify-between gap-4 bg-white px-5 py-4 dark:bg-neutral-900"><div><p className="text-xs uppercase tracking-wide text-neutral-500">De nuestra carta</p><h2 className="mt-1 text-xl font-medium">{hero.name}</h2></div><strong className="text-lg">{money(hero.price)}</strong></div>}
+      </div>
+    </div>
+  </section>;
 }

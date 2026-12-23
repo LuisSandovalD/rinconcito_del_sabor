@@ -7,20 +7,23 @@ import { toast } from "sonner";
 import { api, elapsed } from "@/lib/client-api";
 import { Button, EmptyState, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useConnection } from "@/components/providers";
 
 type Item = { id: string; productName: string; quantity: number; status: string; notes?: string | null; modifiers: Array<{ name: string }>; product: { station?: { id: string; name: string } | null } };
 type Order = { id: string; number: number; status: string; priority: string; sentAt: string; openedAt: string; notes?: string | null; table?: { number: number } | null; waiter?: { firstName: string; lastName: string } | null; items: Item[]; tickets: Array<{ station: { id: string; name: string } }> };
 
-function timerLabel(minutes: number, tick: number) {
-  return `${String(minutes).padStart(2, "0")}:${String(Math.floor(tick / 1000) % 60).padStart(2, "0")}`;
+function timerLabel(sentAt: string, tick: number) {
+  const seconds = Math.max(0, Math.floor((tick - new Date(sentAt).getTime()) / 1000));
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 export default function KitchenPage() {
   const client = useQueryClient();
+  const connection = useConnection();
   const [station, setStation] = useState("all");
   const [tick, setTick] = useState(() => Date.now());
   const [sound, setSound] = useState(true);
-  const previousCount = useRef<number | undefined>(undefined);
+  const previousItems = useRef<Set<string> | undefined>(undefined);
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["orders", "kitchen"],
@@ -41,7 +44,9 @@ export default function KitchenPage() {
   }, []);
 
   useEffect(() => {
-    if (previousCount.current !== undefined && orders.length > previousCount.current && sound) {
+    if (isLoading) return;
+    const currentItems = new Set(orders.flatMap(order => order.items.map(item => item.id)));
+    if (previousItems.current && [...currentItems].some(id => !previousItems.current?.has(id)) && sound) {
       let context: AudioContext | undefined;
       try {
         context = new AudioContext();
@@ -58,8 +63,8 @@ export default function KitchenPage() {
         void context?.close();
       }
     }
-    previousCount.current = orders.length;
-  }, [orders.length, sound]);
+    previousItems.current = currentItems;
+  }, [orders, sound, isLoading]);
 
   const stations = useMemo(() => [...new Map(orders.flatMap(order => order.tickets.map(ticket => [ticket.station.id, ticket.station.name] as const))).entries()], [orders]);
   const filtered = useMemo(() => orders.map(order => ({ ...order, items: station === "all" ? order.items : order.items.filter(item => item.product.station?.id === station) })).filter(order => order.items.length), [orders, station]);
@@ -86,7 +91,7 @@ export default function KitchenPage() {
         <div className="flex min-h-14 items-center gap-3 px-3">
           <div className="flex items-center gap-2">
             <ChefHat size={20} className="text-neutral-300" />
-            <div><strong className="block text-sm font-semibold">Cocina</strong><span className="block text-[10px] text-neutral-500">Kitchen Display</span></div>
+            <div><strong className="block text-sm font-semibold">Cocina</strong><span className="block text-[10px] text-neutral-500">Panel de comandas</span></div>
           </div>
           <div className="ml-3 hidden items-center gap-3 border-l border-neutral-800 pl-3 text-xs lg:flex">
             <span className="text-neutral-400">Nuevas <strong className="ml-1 text-neutral-200">{orders.filter(o => o.status === "SENT").length}</strong></span>
@@ -104,7 +109,7 @@ export default function KitchenPage() {
         <div className="flex items-center gap-1 overflow-x-auto border-t border-neutral-900 px-3 py-1.5">
           <button type="button" onClick={() => setStation("all")} className={cn("h-8 shrink-0 rounded-md px-3 text-xs transition", station === "all" ? "bg-neutral-200 font-medium text-neutral-950" : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200")}>Todas <span className="ml-1 opacity-60">{orders.length}</span></button>
           {stations.map(([id, name]) => <button type="button" key={id} onClick={() => setStation(id)} className={cn("h-8 shrink-0 rounded-md px-3 text-xs transition", station === id ? "bg-neutral-200 font-medium text-neutral-950" : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200")}>{name}</button>)}
-          <span className="ml-auto hidden shrink-0 text-[10px] text-neutral-600 md:block">Actualización cada 2 s</span>
+          <span className="ml-auto hidden shrink-0 text-[10px] text-neutral-600 md:block">{connection === "connected" ? "En tiempo real" : connection === "offline" ? "Sin conexión" : "Reconectando…"}</span>
         </div>
       </header>
 
@@ -131,7 +136,7 @@ export default function KitchenPage() {
                   </div>
                   <header className="flex items-center justify-between px-3 py-2.5">
                     <div><span className="block text-[9px] uppercase tracking-wide text-neutral-500">{order.table ? "Mesa" : "Pedido"}</span><strong className="text-2xl font-semibold tracking-tight">{order.table ? String(order.table.number).padStart(2, "0") : "LLEVAR"}</strong></div>
-                    <div className="text-right"><div className={cn("flex items-center justify-end gap-1.5", urgent ? "text-red-400" : warning ? "text-amber-400" : "text-neutral-300")}><Clock3 size={14} /><strong className="font-mono text-sm tabular-nums">{timerLabel(minutes, tick)}</strong></div><span className="block text-[9px] text-neutral-500">{urgent ? "DEMORADO" : warning ? "ATENCIÓN" : ready ? "LISTO" : "EN TIEMPO"}</span></div>
+                    <div className="text-right"><div className={cn("flex items-center justify-end gap-1.5", urgent ? "text-red-400" : warning ? "text-amber-400" : "text-neutral-300")}><Clock3 size={14} /><strong className="font-mono text-sm tabular-nums">{timerLabel(order.sentAt, tick)}</strong></div><span className="block text-[9px] text-neutral-500">{urgent ? "DEMORADO" : warning ? "ATENCIÓN" : ready ? "LISTO" : "EN TIEMPO"}</span></div>
                   </header>
                   <div className="px-3 pb-2.5">
                     <div className="flex justify-between text-[10px] text-neutral-400"><span>{done}/{order.items.length} listos</span><span>{progress}%</span></div>

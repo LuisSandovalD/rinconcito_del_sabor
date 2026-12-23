@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, CalendarDays, Check, Clock3, ExternalLink, MapPin, PackageCheck, Phone, Plus, ShoppingBag, Users } from "lucide-react";
 import { toast } from "sonner";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api, money } from "@/lib/client-api";
-import { Badge, Button, EmptyState, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Button, EmptyState, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { CreateExternalOrderDialog } from "@/components/operations/create-external-order-dialog";
 import { CreateReservationDialog } from "@/components/operations/create-reservation-dialog";
@@ -19,8 +20,8 @@ export default function OperationsPage() {
     const [newOrder, setNewOrder] = useState(false);
     const [newReservation, setNewReservation] = useState(false);
 
-    const { data: orders = [], isLoading: loadingOrders } = useQuery({ queryKey: ["external-orders"], queryFn: () => api<ExternalOrder[]>("/api/external-orders") });
-    const { data: reservations = [], isLoading: loadingReservations } = useQuery({ queryKey: ["reservations"], queryFn: () => api<Reservation[]>("/api/reservations") });
+    const { data: orders = [], isLoading: loadingOrders, isError: ordersError, refetch: reloadOrders } = useQuery({ queryKey: ["external-orders"], queryFn: () => api<ExternalOrder[]>("/api/external-orders") });
+    const { data: reservations = [], isLoading: loadingReservations, isError: reservationsError, refetch: reloadReservations } = useQuery({ queryKey: ["reservations"], queryFn: () => api<Reservation[]>("/api/reservations") });
 
     const statusMutation = useMutation({
         mutationFn: ({ kind, id, value }: { kind: "order" | "reservation"; id: string; value: string }) => api(kind === "order" ? `/api/external-orders/${id}` : `/api/reservations/${id}`, { method: "PATCH", body: JSON.stringify(kind === "order" ? { action: value } : { status: value }) }),
@@ -28,7 +29,9 @@ export default function OperationsPage() {
         onError: error => toast.error(error.message)
     });
 
-    if (loadingOrders || loadingReservations) return <div className="space-y-4"><PageHeader title="Reservas y pedidos externos" /><Skeleton className="h-[520px] rounded-xl" /></div>;
+    if (ordersError || reservationsError) return <div className="space-y-4"><PageHeader title="Reservas y pedidos externos" /><QueryError retry={() => { void reloadOrders(); void reloadReservations(); }} /></div>;
+
+    if (loadingOrders || loadingReservations) return <div className="space-y-4"><PageHeader title="Reservas y pedidos externos" /><ModuleSkeleton stats={0} layout="table" /></div>;
 
     return (
         <div className="space-y-4">

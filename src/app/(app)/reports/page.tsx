@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, CalendarDays, Download } from "lucide-react";
 import { toast } from "sonner";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api, money, shortTime } from "@/lib/client-api";
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Pagination, PageHeader, Skeleton, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Pagination, PageHeader, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 
 type Report = { total: number; count: number; average: number; daily: Array<{ date: string; total: number }>; payments: Array<{ method: string; _sum: { amount: string } }>; items: Array<{ productName: string; _sum: { quantity: number; total: string } }>; sales: Array<{ id: string; total: string; createdAt: string; order: { number: number; waiter?: { firstName: string } | null }; payments: Array<{ method: string }> }>; range: { from: string; to: string; page: number; pageSize: number; totalPages: number; totalSales: number } };
 
@@ -20,7 +21,7 @@ export default function ReportsPage() {
   const [draftFrom, setDraftFrom] = useState("");
   const [draftTo, setDraftTo] = useState("");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["reports", from, to, page],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), pageSize: "10" });
@@ -38,7 +39,9 @@ export default function ReportsPage() {
   };
   const resetRange = () => { setFrom(""); setTo(""); setPage(1); setRangeOpen(false); };
 
-  if (isLoading || !data) return <div className="space-y-4"><PageHeader title="Reportes" /><Skeleton className="h-[520px] rounded-xl" /></div>;
+  if (isError) return <div className="space-y-4"><PageHeader title="Reportes" /><QueryError retry={() => { void refetch(); }} /></div>;
+
+  if (isLoading || !data) return <div className="space-y-4"><PageHeader title="Reportes" /><ModuleSkeleton stats={4} layout="dashboard" /></div>;
 
   const maxDaily = Math.max(...data.daily.map(day => day.total), 1);
   const maxItem = Math.max(...data.items.map(item => item._sum.quantity), 1);

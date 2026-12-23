@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, ChefHat, ClipboardList, Clock3 } from "lucide-react";
 import { toast } from "sonner";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api, elapsed, money } from "@/lib/client-api";
-import { Badge, Button, EmptyState, Pagination, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Button, EmptyState, Pagination, PageHeader } from "@/components/ui";
 
 type Order = { id: string; number: number; status: string; total: string; sentAt?: string; table?: { number: number; zone: { name: string } } | null; waiter?: { firstName: string } | null; items: Array<{ id: string; productName: string; quantity: number; status: string }> };
 
@@ -13,7 +14,7 @@ export default function OrdersPage() {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
 
-  const { data = [], isLoading } = useQuery({ queryKey: ["orders", "active"], queryFn: () => api<Order[]>("/api/orders") });
+  const { data = [], isLoading, isError, refetch } = useQuery({ queryKey: ["orders", "active"], queryFn: () => api<Order[]>("/api/orders") });
 
   const mutation = useMutation({
     mutationFn: ({ id, action }: { id: string; action: string }) => api(`/api/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ action }) }),
@@ -21,7 +22,9 @@ export default function OrdersPage() {
     onError: error => toast.error(error.message)
   });
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Pedidos activos" /><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-52 rounded-xl" />)}</div></div>;
+  if (isError) return <div className="space-y-4"><PageHeader title="Pedidos activos" /><QueryError retry={() => { void refetch(); }} /></div>;
+
+  if (isLoading) return <div className="space-y-4"><PageHeader title="Pedidos activos" /><ModuleSkeleton stats={0} layout="cards" /></div>;
 
   const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(data.length / pageSize));

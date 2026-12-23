@@ -5,15 +5,16 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, Download, QrCode, Save } from "lucide-react";
 import { toast } from "sonner";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
-import { Button, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Button, Input, PageHeader } from "@/components/ui";
 import { SettingsToggle as Toggle } from "@/components/settings/settings-toggle";
 
 type Settings = { tradeName: string; legalName: string; ruc?: string; address?: string; phone?: string; email?: string; igvRate: string; pricesIncludeTax: boolean; soundEnabled: boolean; qrOrderingEnabled: boolean };
 
 export default function SettingsPage() {
     const client = useQueryClient();
-    const { data, isLoading } = useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/api/settings") });
+    const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/api/settings") });
     const [form, setForm] = useState<Settings | null>(null);
 
     useEffect(() => {
@@ -28,7 +29,9 @@ export default function SettingsPage() {
         onError: error => toast.error(error.message)
     });
 
-    if (isLoading || !form) return <div className="space-y-4"><PageHeader title="Configuración" /><Skeleton className="h-[520px] rounded-xl" /></div>;
+    if (isError) return <div className="space-y-4"><PageHeader title="Configuración" /><QueryError retry={() => { void refetch(); }} /></div>;
+
+    if (isLoading || !form) return <div className="space-y-4"><PageHeader title="Configuración" /><ModuleSkeleton stats={0} layout="form" /></div>;
 
     const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setForm(current => current ? { ...current, [key]: value } : current);
 

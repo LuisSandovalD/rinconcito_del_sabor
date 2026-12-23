@@ -43,5 +43,5 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const money = (value: number | string) => new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(Number(value));
-export const shortTime = (value: string | Date) => new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+export const shortTime = (value: string | Date) => new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" }).format(new Date(value));
 export const elapsed = (value: string | Date) => Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));

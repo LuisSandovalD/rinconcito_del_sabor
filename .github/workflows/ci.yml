@@ -41,3 +41,20 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      - run: npm run prisma:migrate:deploy
+      - run: npm run prisma:seed
+        env:
+          SEED_DEMO_PASSWORD: ci-isolated-demo-password-2026
+      - name: End-to-end restaurant flow
+        env:
+          E2E_PASSWORD: ci-isolated-demo-password-2026
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/rinconcito-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 45); do
+            if curl --fail --silent http://localhost:3000/health > /dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then cat /tmp/rinconcito-server.log; exit 1; fi
+            sleep 1
+          done
+          npm run test:e2e || { cat /tmp/rinconcito-server.log; exit 1; }

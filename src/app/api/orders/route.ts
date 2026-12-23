@@ -11,13 +11,22 @@ const schema = z.object({
 
 export async function GET(request: Request) {
   try {
-    await requirePermission("orders.view");
     const url = new URL(request.url);
     const view = url.searchParams.get("view");
-    const statuses = view === "kitchen" ? ["SENT", "RECEIVED", "PREPARING", "PARTIALLY_READY", "READY"] as const : view === "cash" ? ["READY", "DELIVERED", "PENDING_PAYMENT"] as const : undefined;
+    await requirePermission(view === "kitchen" ? "kitchen.view" : view === "cash" ? "cash.view" : "orders.view");
+    if (view === "kitchen") return ok(await db.order.findMany({
+      where: { status: { in: ["SENT", "RECEIVED", "PREPARING", "PARTIALLY_READY", "READY"] } },
+      select: { id: true, number: true, status: true, priority: true, sentAt: true, openedAt: true, notes: true,
+        table: { select: { number: true } }, waiter: { select: { firstName: true, lastName: true } },
+        items: { where: { status: { not: "CANCELLED" } }, select: { id: true, productName: true, quantity: true, status: true, notes: true, modifiers: { select: { name: true } }, product: { select: { station: { select: { id: true, name: true } } } } } },
+        tickets: { select: { station: { select: { id: true, name: true } } } }
+      },
+      orderBy: [{ priority: "desc" }, { sentAt: "asc" }]
+    }));
+    const statuses = view === "cash" ? ["READY", "DELIVERED", "PENDING_PAYMENT"] as const : undefined;
     const orders = await db.order.findMany({
       where: statuses ? { status: { in: [...statuses] } } : { status: { notIn: ["PAID", "CANCELLED", "VOIDED"] } },
-      include: { table: { include: { zone: true } }, waiter: true, items: { include: { modifiers: true, product: { include: { station: true } } } }, tickets: { include: { station: true } } },
+      include: { table: { include: { zone: true } }, waiter: { select: { firstName: true, lastName: true } }, items: { include: { modifiers: true, product: { select: { station: true } } } }, tickets: { include: { station: true } } },
       orderBy: [{ priority: "desc" }, { sentAt: "asc" }]
     });
     return ok(orders);

@@ -5,8 +5,10 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock3, MoreHorizontal, Plus, Search, Utensils } from "lucide-react";
 import { toast } from "sonner";
+import { matchesSearch } from "@/lib/search";
+import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api, money } from "@/lib/client-api";
-import { Button, EmptyState, Input, Pagination, PageHeader, Skeleton } from "@/components/ui";
+import { Button, EmptyState, Input, Pagination, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { CreateProductDialog } from "@/components/products/create-product-dialog";
 
@@ -28,9 +30,9 @@ export default function ProductsPage() {
   const [editingAvailability, setEditingAvailability] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery({ queryKey: ["products"], queryFn: () => api<Data>("/api/products") });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["products"], queryFn: () => api<Data>("/api/products") });
 
-  const filteredProducts = useMemo(() => data?.products.filter(product => (category === "all" || product.category.id === category) && `${product.name} ${product.description ?? ""} ${product.category.name}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(search.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) ?? [], [data, search, category]);
+  const filteredProducts = useMemo(() => data?.products.filter(product => (category === "all" || product.category.id === category) && matchesSearch(search, product.name, product.description, product.category.name)) ?? [], [data, search, category]);
   const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -43,7 +45,9 @@ export default function ProductsPage() {
     onError: error => { toast.error(error.message); void client.invalidateQueries({ queryKey: ["products"] }); }
   });
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Productos y menú" /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-xl" />)}</div></div>;
+  if (isError) return <div className="space-y-4"><PageHeader title="Productos y menú" /><QueryError retry={() => { void refetch(); }} /></div>;
+
+  if (isLoading) return <div className="space-y-4"><PageHeader title="Productos y menú" /><ModuleSkeleton stats={0} layout="products" /></div>;
 
   return (
     <div className="space-y-4">

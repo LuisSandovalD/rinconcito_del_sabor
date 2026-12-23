@@ -40,7 +40,7 @@ const order = await request<{ id: string; number: number; total: string; items: 
   body: JSON.stringify({ idempotencyKey: crypto.randomUUID(), tableId: table.id, guestCount: 2, items: [{ productId: lomo.id, quantity: 1, notes: "Sin cebolla", modifiers: [{ name: "Carne 3/4", priceDelta: 0 }] }, { productId: lemonade.id, quantity: 1 }] })
 });
 await request(`/api/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ action: "start" }) });
-for (const item of order.items) await request(`/api/orders/${order.id}/items/${item.id}/ready`, { method: "PATCH", body: "{}" });
+await request(`/api/orders/${order.id}/items/ready`, { method: "PATCH", body: JSON.stringify({ itemIds: order.items.map(item => item.id) }) });
 await request(`/api/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ action: "deliver" }) });
 await request(`/api/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ action: "request_bill" }) });
 const half = Math.round(Number(order.total) * 50) / 100;
@@ -56,5 +56,16 @@ await request(`/api/reservations/${reservation.id}`, { method: "PATCH", body: JS
 const external = await request<{ id: string }>("/api/external-orders", { method: "POST", body: JSON.stringify({ idempotencyKey: crypto.randomUUID(), type: "TAKEAWAY", customerName: "Recojo E2E", customerPhone: "999111222", items: [{ productId: lemonade.id, quantity: 1 }] }) });
 const externalOrders = await request<Array<{ id: string }>>("/api/external-orders");
 if (!externalOrders.some(item => item.id === external.id)) throw new Error("External order was not persisted.");
+
+const dashboard = await request<{ sales: { count: number }; kitchen: { completed: number } }>("/api/dashboard?range=today");
+if (!dashboard.sales.count || !dashboard.kitchen.completed) throw new Error("Dashboard did not include completed sales and kitchen activity.");
+const profile = await request<{ firstName: string; lastName: string; avatarUrl: string | null; email: string; roles: string[] }>("/api/profile");
+await request("/api/profile", { method: "PATCH", body: JSON.stringify({ firstName: profile.firstName, lastName: profile.lastName, avatarUrl: profile.avatarUrl }) });
+const customer = await request<{ id: string }>("/api/customers", { method: "POST", body: JSON.stringify({ name: "Cliente E2E", phone: null, email: null }) });
+if (!(await request<Array<{ id: string }>>("/api/customers")).some(row => row.id === customer.id)) throw new Error("Customer directory is incomplete.");
+await request("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email: "cocina@rinconcito.pe", password }) });
+const kitchenDashboard = await request<{ sales: unknown; inventory: unknown; kitchen: unknown }>("/api/dashboard?range=today");
+if (kitchenDashboard.sales !== null || kitchenDashboard.inventory !== null || !kitchenDashboard.kitchen) throw new Error("Dashboard exposed restricted financial/inventory data.");
+await request("/api/orders?view=kitchen");
 
 console.info(JSON.stringify({ user: login.name, table: table.number, order: order.number, total: order.total, payments: sale.payments.length, finalTableStatus: finalTable.status, reservation: "CONFIRMED", externalOrder: "SENT", auditEvents: audits.length }, null, 2));

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, ChevronRight, Fish, Search, Soup, UtensilsCrossed, ShoppingBag, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { matchesSearch } from "@/lib/search";
 import { api } from "@/lib/client-api";
 import { CartDrawer } from "@/components/storefront/cart-drawer";
 import { DailySpecial } from "@/components/storefront/daily-special";
@@ -103,13 +104,12 @@ export function StorefrontPage() {
   });
 
   const filteredCategories = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("es");
     return categories
       .filter(category => !activeCategory || category.id === activeCategory)
       .map(category => ({
         ...category,
         products: category.products.filter(product =>
-          !term || `${product.name} ${product.description ?? ""}`.toLocaleLowerCase("es").includes(term)
+          matchesSearch(search, product.name, product.description, category.name)
         )
       }))
       .filter(category => category.products.length > 0);
@@ -162,7 +162,7 @@ export function StorefrontPage() {
       <StorefrontHero name={settings?.tradeName ?? "Nuestra tienda"} featured={products} search={search} onSearch={value => {
         setSearch(value);
         setActiveCategory(null);
-        if (value) window.setTimeout(() => document.getElementById("carta")?.scrollIntoView({ behavior: "smooth" }), 50);
+
       }} />
       {products.length > 0 && <DailySpecial product={products[0]} products={products} />}
       <section id="carta" className="scroll-mt-20 border-b border-neutral-200 bg-neutral-50/70 dark:border-neutral-800 dark:bg-neutral-950">

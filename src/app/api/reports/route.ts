@@ -61,7 +61,7 @@ export async function GET(request: Request) {
       db.sale.count({ where }),
       db.sale.findMany({
         where,
-        include: { order: { include: { waiter: true } }, payments: true },
+        include: { order: { include: { waiter: { select: { id: true, firstName: true, lastName: true } } } }, payments: true },
         orderBy: { createdAt: "desc" },
         skip: (input.page - 1) * input.pageSize,
         take: input.pageSize

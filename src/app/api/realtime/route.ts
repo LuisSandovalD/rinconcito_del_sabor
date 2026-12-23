@@ -30,8 +30,10 @@ export async function GET(request: Request) {
         controller.enqueue(encoder.encode(`event: update\ndata: ${JSON.stringify(event)}\n\n`));
       };
 
+      request.signal.addEventListener("abort", () => { void cleanup(); }, { once: true });
       try {
-        unsubscribe = await subscribeRealtime(send);
+        unsubscribe = await subscribeRealtime(send, error => { if (!closed) { void cleanup(); controller.error(error); } });
+        if (request.signal.aborted || closed) { await unsubscribe(); return; }
         controller.enqueue(encoder.encode(": connected\n\n"));
         heartbeat = setInterval(() => {
           if (!closed) controller.enqueue(encoder.encode(": heartbeat\n\n"));
@@ -42,9 +44,7 @@ export async function GET(request: Request) {
         return;
       }
 
-      request.signal.addEventListener("abort", () => {
-        void cleanup();
-      }, { once: true });
+
     },
     cancel() {
       return cleanup();

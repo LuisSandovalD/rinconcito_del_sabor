@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, elapsed } from "@/lib/client-api";
 import { Button, EmptyState, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { QueryError } from "@/components/module-states";
 import { useConnection } from "@/components/providers";
 
 type Item = { id: string; productName: string; quantity: number; status: string; notes?: string | null; modifiers: Array<{ name: string }>; product: { station?: { id: string; name: string } | null } };
@@ -25,10 +26,10 @@ export default function KitchenPage() {
   const [sound, setSound] = useState(true);
   const previousItems = useRef<Set<string> | undefined>(undefined);
 
-  const { data: orders = [], isLoading } = useQuery({
+  const { data: orders = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["orders", "kitchen"],
-    queryFn: () => api<Order[]>("/api/orders?view=kitchen"),
-    refetchInterval: 2000,
+    queryFn: ({ signal }) => api<Order[]>("/api/orders?view=kitchen", { signal }),
+    refetchInterval: connection === "connected" ? 5000 : 2000,
     refetchIntervalInBackground: true,
     refetchOnReconnect: "always",
     refetchOnWindowFocus: "always",
@@ -44,7 +45,7 @@ export default function KitchenPage() {
   }, []);
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isError) return;
     const currentItems = new Set(orders.flatMap(order => order.items.map(item => item.id)));
     if (previousItems.current && [...currentItems].some(id => !previousItems.current?.has(id)) && sound) {
       let context: AudioContext | undefined;
@@ -64,22 +65,25 @@ export default function KitchenPage() {
       }
     }
     previousItems.current = currentItems;
-  }, [orders, sound, isLoading]);
+  }, [orders, sound, isLoading, isError]);
 
   const stations = useMemo(() => [...new Map(orders.flatMap(order => order.tickets.map(ticket => [ticket.station.id, ticket.station.name] as const))).entries()], [orders]);
   const filtered = useMemo(() => orders.map(order => ({ ...order, items: station === "all" ? order.items : order.items.filter(item => item.product.station?.id === station) })).filter(order => order.items.length), [orders, station]);
 
   const mutation = useMutation({
-    mutationFn: ({ url, body }: { url: string; body?: object }) => api(url, { method: "PATCH", ...(body ? { body: JSON.stringify(body) } : {}) }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["orders"] }),
+    mutationFn: ({ url, body }: { url: string; body?: object }) => api<Order>(url, { method: "PATCH", ...(body ? { body: JSON.stringify(body) } : {}) }),
+    onSuccess: result => {
+      if (result?.id) client.setQueryData<Order[]>(["orders", "kitchen"], previous => previous?.map(order => order.id === result.id ? { ...order, status: result.status, items: order.items.map(item => ({ ...item, status: result.items.find(row => row.id === item.id)?.status ?? item.status })) } : order));
+      void client.invalidateQueries({ queryKey: ["orders"] });
+    },
     onError: error => toast.error(error.message)
   });
 
   const markAll = async (order: Order) => {
     const pending = order.items.filter(item => item.status !== "READY" && item.status !== "DELIVERED");
     try {
-      for (const item of pending) await mutation.mutateAsync({ url: `/api/orders/${order.id}/items/${item.id}/ready` });
-      toast.success(`Pedido #${order.number} listo para entregar.`);
+      const result = await mutation.mutateAsync({ url: `/api/orders/${order.id}/items/ready`, body: { itemIds: pending.map(item => item.id) } });
+      toast.success(result.status === "READY" ? `Pedido #${order.number} listo para entregar.` : "Platos de la estación listos.");
     } catch {
       // El error se notifica desde onError.
     }
@@ -114,8 +118,8 @@ export default function KitchenPage() {
       </header>
 
       <div className="p-2">
-        {isLoading ? (
-          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[420px] rounded-lg bg-neutral-900" />)}</div>
+        {isError && !orders.length ? <QueryError retry={() => void refetch()} /> : isLoading ? (
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="space-y-3 rounded-lg border border-neutral-800 bg-neutral-900 p-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-9 w-28" /><Skeleton className="h-2 w-full" />{Array.from({ length: 4 }, (_, n) => <Skeleton key={n} className="h-12 w-full" />)}<Skeleton className="h-8 w-28" /></div>)}</div>
         ) : !filtered.length ? (
           <div className="mt-8"><EmptyState icon={<ChefHat />} title="Cocina al día" detail="Las nuevas comandas aparecerán aquí automáticamente." /></div>
         ) : (
@@ -123,9 +127,9 @@ export default function KitchenPage() {
             {filtered.map(order => {
               const minutes = elapsed(order.sentAt);
               const done = order.items.filter(item => ["READY", "DELIVERED"].includes(item.status)).length;
-              const urgent = minutes >= 20;
-              const warning = minutes >= 10;
               const ready = order.status === "READY";
+              const urgent = !ready && minutes >= 20;
+              const warning = !ready && minutes >= 10;
               const progress = Math.round(done / Math.max(order.items.length, 1) * 100);
 
               return (

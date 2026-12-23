@@ -4,7 +4,9 @@ import { logger } from "@/lib/logger";
 import { hardenPostgresSslUrl } from "@/lib/postgres-url";
 
 const CHANNEL = "rinconcito_updates";
-const globalForRealtime = globalThis as unknown as { realtimePool?: Pool };
+type Subscriber = { event: (event: RealtimeEvent) => void; error: (error: Error) => void };
+type ListenerHub = { subscribers: Set<Subscriber>; connection?: Promise<PoolClient> };
+const globalForRealtime = globalThis as unknown as { realtimePool?: Pool; realtimeHub?: ListenerHub };
 
 export type RealtimeEvent = {
   resource: string;
@@ -42,27 +44,34 @@ export async function publishRealtimeEvent(event: Omit<RealtimeEvent, "at">) {
   }
 }
 
-export async function subscribeRealtime(onEvent: (event: RealtimeEvent) => void) {
-  const client: PoolClient = await getPool().connect();
-
-  const handleNotification = (message: Notification) => {
-    if (message.channel !== CHANNEL || !message.payload) return;
-    try {
-      onEvent(JSON.parse(message.payload) as RealtimeEvent);
-    } catch {
-      // Ignore malformed notifications so one bad payload does not break the stream.
-    }
-  };
-
-  client.on("notification", handleNotification);
-  await client.query(`LISTEN "${CHANNEL}"`);
-
-  return async () => {
-    client.removeListener("notification", handleNotification);
-    try {
-      await client.query(`UNLISTEN "${CHANNEL}"`);
-    } finally {
-      client.release();
-    }
-  };
+export async function subscribeRealtime(onEvent: (event: RealtimeEvent) => void, onError: (error: Error) => void = () => {}) {
+  const hub = globalForRealtime.realtimeHub ??= { subscribers: new Set() };
+  const subscriber = { event: onEvent, error: onError };
+  hub.subscribers.add(subscriber);
+  if (!hub.connection) {
+    hub.connection = (async () => {
+      const client = await getPool().connect();
+      const handleNotification = (message: Notification) => {
+        if (message.channel !== CHANNEL || !message.payload) return;
+        try {
+          const event = JSON.parse(message.payload) as RealtimeEvent;
+          for (const listener of hub.subscribers) listener.event(event);
+        } catch { /* Ignore malformed events. */ }
+      };
+      client.on("notification", handleNotification);
+      client.once("error", error => {
+        client.removeListener("notification", handleNotification);
+        hub.connection = undefined;
+        client.release(error);
+        for (const listener of [...hub.subscribers]) listener.error(error);
+        hub.subscribers.clear();
+      });
+      try { await client.query(`LISTEN "${CHANNEL}"`); }
+      catch (error) { client.removeListener("notification", handleNotification); client.removeAllListeners("error"); client.release(error as Error); throw error; }
+      return client;
+    })().catch(error => { hub.connection = undefined; throw error; });
+  }
+  try { await hub.connection; }
+  catch (error) { hub.subscribers.delete(subscriber); throw error; }
+  return async () => { hub.subscribers.delete(subscriber); };
 }

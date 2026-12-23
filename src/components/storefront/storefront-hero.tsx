@@ -6,19 +6,19 @@ import type { StorefrontProduct } from "@/components/storefront/types";
 
 export function StorefrontHero({ name, featured, search, onSearch }: { name: string; featured: StorefrontProduct[]; search: string; onSearch: (value: string) => void }) {
   return (
-    <section id="inicio" className="relative isolate min-h-[820px] overflow-hidden border-b border-neutral-200 bg-neutral-50 px-4 pb-24 dark:border-neutral-800 dark:bg-neutral-950 sm:px-6 sm:pt-25 pt-32">
+    <section id="inicio" className="relative isolate min-h-[680px] overflow-hidden border-b border-neutral-200 bg-neutral-50 px-4 pb-16 dark:border-neutral-800 dark:bg-neutral-950 sm:px-6 sm:pt-25 pt-32">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-neutral-200 dark:bg-neutral-800" />
 
       <div className="relative mx-auto max-w-[960px] text-center">
         <div className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300">
           <Sparkles size={12} />
-          Cocina marina · Pedido directo
+          Cocina marina · Sabor peruano
         </div>
 
         <h1 className="mx-auto mt-8 max-w-4xl text-[44px] font-semibold leading-[1.05] tracking-tight text-neutral-950 dark:text-white sm:text-[64px]">
           Tu antojo del mar,
           <br />
-          <span className="font-normal text-neutral-500 dark:text-neutral-400">a unos comandos de distancia.</span>
+          <span className="font-normal text-neutral-500 dark:text-neutral-400">frescura en cada plato.</span>
         </h1>
 
         <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-neutral-600 dark:text-neutral-400">
@@ -34,7 +34,7 @@ export function StorefrontHero({ name, featured, search, onSearch }: { name: str
           </Link>
         </div>
 
-        <div className="relative mx-auto mt-16 max-w-[760px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-[0_20px_60px_rgba(0,0,0,0.05)] dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-[0_20px_60px_rgba(0,0,0,0.2)]">
+        <div className="relative mx-auto mt-10 max-w-[760px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-[0_20px_60px_rgba(0,0,0,0.05)] dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-[0_20px_60px_rgba(0,0,0,0.2)]">
           <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 dark:border-neutral-800 dark:bg-neutral-950">
             <Search size={17} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
             <input

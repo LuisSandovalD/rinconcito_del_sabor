@@ -30,7 +30,7 @@ export default function ProductsPage() {
 
   const { data, isLoading } = useQuery({ queryKey: ["products"], queryFn: () => api<Data>("/api/products") });
 
-  const filteredProducts = useMemo(() => data?.products.filter(product => (category === "all" || product.category.id === category) && product.name.toLowerCase().includes(search.toLowerCase())) ?? [], [data, search, category]);
+  const filteredProducts = useMemo(() => data?.products.filter(product => (category === "all" || product.category.id === category) && `${product.name} ${product.description ?? ""} ${product.category.name}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(search.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) ?? [], [data, search, category]);
   const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
   const safePage = Math.min(page, totalPages);

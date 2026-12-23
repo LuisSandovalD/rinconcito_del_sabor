@@ -28,6 +28,7 @@ export default function TablesPage() {
   const { data: zones, isLoading } = useQuery({ queryKey: ["tables"], queryFn: () => api<Zone[]>("/api/tables") });
   const { data: menu } = useQuery({ queryKey: ["products"], queryFn: () => api<ProductData>("/api/products?available=true") });
   const [zoneId, setZoneId] = useState("");
+  const [tableFilter, setTableFilter] = useState("all");
   const [selected, setSelected] = useState<Table | null>(null);
   const [category, setCategory] = useState("all");
   const [search, setSearch] = useState("");
@@ -82,15 +83,16 @@ export default function TablesPage() {
         })}
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 text-sm"><label>Estado <select className="ml-2 rounded-lg border border-neutral-300 bg-transparent px-3 py-2 dark:border-neutral-700" value={tableFilter} onChange={event => setTableFilter(event.target.value)}><option value="all">Todas</option><option value="FREE">Disponibles</option><option value="busy">No disponibles</option></select></label><span>{currentZone?.tables.filter(table => table.status === "FREE").length ?? 0} disponibles de {currentZone?.tables.length ?? 0}</span></div>
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        {currentZone?.tables.map(table => {
+        {currentZone?.tables.filter(table => tableFilter === "all" || (tableFilter === "FREE" ? table.status === "FREE" : table.status !== "FREE")).map(table => {
           const order = table.orders[0];
           const minutes = table.tableSessions[0] ? elapsed(table.tableSessions[0].openedAt) : 0;
           const ready = order?.items.filter(item => item.status === "READY").length ?? 0;
           const free = table.status === "FREE";
 
           return (
-            <button key={table.id} type="button" onClick={() => { setSelected(table); setGuests(table.tableSessions[0]?.guestCount ?? Math.min(2, table.capacity)); }} className="relative min-h-36 rounded-xl border border-neutral-200 bg-white p-4 text-left transition hover:border-neutral-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700">
+            <button key={table.id} type="button" onClick={() => { setSelected(table); setCart([]); setSearch(""); setGuests(table.tableSessions[0]?.guestCount ?? Math.min(2, table.capacity)); }} className="relative min-h-36 rounded-xl border border-neutral-200 bg-white p-4 text-left transition hover:border-neutral-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700">
               <div className="flex items-start justify-between gap-3"><span className="text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-400">Mesa</span><Badge tone={table.status === "READY" || table.status === "PENDING_PAYMENT" ? "warning" : "neutral"} className="rounded-md px-2 py-0 text-[10px]">{labels[table.status] ?? table.status}</Badge></div>
               <strong className="mt-2 block text-3xl font-semibold tracking-tight text-neutral-900 dark:text-white">{String(table.number).padStart(2, "0")}</strong>
 

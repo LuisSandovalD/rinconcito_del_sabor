@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ModuleSkeleton, QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
 import { Button, Input, PageHeader } from "@/components/ui";
+import { SyncPanel } from "@/components/sync/sync-panel";
 import { SettingsToggle as Toggle } from "@/components/settings/settings-toggle";
 
 type Settings = { tradeName: string; legalName: string; ruc?: string; address?: string; phone?: string; email?: string; igvRate: string; pricesIncludeTax: boolean; soundEnabled: boolean; qrOrderingEnabled: boolean };
@@ -39,6 +40,7 @@ export default function SettingsPage() {
         <div className="space-y-4">
             <PageHeader eyebrow="ADMINISTRACIÓN" title="Configuración" description="Ajustes generales del sistema." action={<Button loading={mutation.isPending} onClick={() => mutation.mutate()} className="h-9 gap-2 rounded-lg px-3 text-sm"><Save size={15} />Guardar cambios</Button>} />
 
+            <SyncPanel />
             <section className="grid gap-3 xl:grid-cols-2">
                 <article className="rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
                     <header className="border-b border-neutral-100 px-4 py-3 dark:border-neutral-800"><h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Datos del restaurante</h2><p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Información usada en el sistema y comprobantes.</p></header>

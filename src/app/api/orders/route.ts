@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { handleApiError, ok, readJson } from "@/lib/api";
+import { AuthorizationError } from "@/lib/errors";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { createOrExtendOrder } from "@/services/orders.service";
 
 const schema = z.object({
-  idempotencyKey: z.string().uuid(), tableId: z.string().min(1), guestCount: z.number().int().min(1).max(50), priority: z.enum(["NORMAL", "PRIORITY", "RUSH", "CHILD"]).optional(), notes: z.string().max(500).optional(),
+  idempotencyKey: z.string().uuid(), expectedTableVersion: z.number().int().positive().optional(), expectedUserId: z.string().optional(), tableId: z.string().min(1), guestCount: z.number().int().min(1).max(50), priority: z.enum(["NORMAL", "PRIORITY", "RUSH", "CHILD"]).optional(), notes: z.string().max(500).optional(),
   items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(50), notes: z.string().max(300).optional(), modifiers: z.array(z.object({ name: z.string().min(1).max(80), priceDelta: z.number().min(0).max(100).optional() })).optional() })).min(1)
 });
 
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
   try {
     const user = await requirePermission("orders.create");
     const input = schema.parse(await readJson(request));
+    if (input.expectedUserId && input.expectedUserId !== user.id) throw new AuthorizationError("Debes utilizar la sesión que registró el pedido.");
     return ok(await createOrExtendOrder(input, user.id, request.headers.get("user-agent") ?? undefined), { status: 201 });
   } catch (error) { return handleApiError(error); }
 }

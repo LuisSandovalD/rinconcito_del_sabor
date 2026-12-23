@@ -105,10 +105,18 @@ export async function listPending(scope: string): Promise<PendingOperation[]> {
 }
 
 // Call only after the central server confirms durable acceptance.
-export function acknowledgeOperation(scope: string, operationId: string) {
-  return transaction(["outbox"], "readwrite", (tx) =>
-    tx.objectStore("outbox").delete([scope, operationId]),
-  );
+export function acknowledgeOperation(scope: string, operationId: string, removeOrderDraft = false) {
+  return transaction(["outbox", "records"], "readwrite", (tx) => {
+    const outbox = tx.objectStore("outbox");
+    if (removeOrderDraft) {
+      const get = outbox.get([scope, operationId]);
+      get.onsuccess = () => {
+        const entry = get.result as PendingOperation | undefined;
+        if (entry?.collection === "order-submit") tx.objectStore("records").delete([scope, entry.collection, entry.id]);
+      };
+    }
+    return outbox.delete([scope, operationId]);
+  });
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {

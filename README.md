@@ -58,3 +58,7 @@ Brevo y Cloudinary están encapsulados en `src/services`. Si sus variables no es
 3. Solicita la cuenta, registra el cobro y revisa el movimiento de inventario y el reporte de ventas.
 
 Usa cuentas de prueba para los roles de mesero, cocina y caja. El menú QR permite consultar la oferta desde la mesa.
+
+## Operación LAN / PWA
+
+Consulta [la guía de instalación y sincronización](deploy/lan/README.md) para operar en una red local sin Internet.

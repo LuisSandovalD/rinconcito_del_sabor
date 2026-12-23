@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, BellRing, Check, ChefHat, CircleMinus, CirclePlus, Clock3, Minus, Plus, QrCode, Search, ShoppingBag, Users, Utensils, X } from "lucide-react";
 import { toast } from "sonner";
-import { api, money } from "@/lib/client-api";
+import { api, ClientApiError, money } from "@/lib/client-api";
+import { queueOrder } from "@/lib/offline/order-queue";
 import { Button, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui";
 import { matchesSearch } from "@/lib/search";
 import { ModuleSkeleton, QueryError } from "@/components/module-states";
@@ -16,7 +17,7 @@ import { GuestAccessDialog } from "@/components/tables/guest-access-dialog";
 
 type OrderItem = { id: string; productName: string; quantity: number; unitPrice: string; total: string; status: string; notes?: string | null; modifiers?: Array<{ name: string; priceDelta: string }> };
 type ActiveOrder = { id: string; number: number; status: string; total: string; sentAt?: string | null; waiter?: { firstName: string } | null; items: OrderItem[] };
-type Table = { id: string; number: number; capacity: number; status: string; orders: ActiveOrder[]; tableSessions: Array<{ openedAt: string; guestCount: number }> };
+type Table = { id: string; number: number; capacity: number; version: number; status: string; orders: ActiveOrder[]; tableSessions: Array<{ openedAt: string; guestCount: number }> };
 type Zone = { id: string; name: string; tables: Table[] };
 type Modifier = { name: string; priceDelta: string };
 type Product = { id: string; name: string; description?: string | null; price: string; imageUrl?: string | null; estimatedMinutes?: number | null; availability: string; category: { id: string; name: string }; variants: Array<Modifier & { id: string; groupName: string }>; addons: Array<{ id: string; name: string; price: string }> };
@@ -27,7 +28,7 @@ export default function TablesPage() {
   const client = useQueryClient();
   const searchRef = useRef<HTMLInputElement>(null);
   const { data: zones, isLoading, isError, refetch } = useQuery({ queryKey: ["tables"], queryFn: ({ signal }) => api<Zone[]>("/api/tables", { signal }), refetchInterval: 3000 });
-  const { data: session } = useQuery({ queryKey: ["session"], queryFn: () => api<{ permissions: string[] }>("/api/auth/session") });
+  const { data: session } = useQuery({ queryKey: ["session"], queryFn: () => api<{ id: string; permissions: string[] }>("/api/auth/session") });
   const canCreate = session?.permissions.includes("orders.create") ?? false;
   const canUpdate = session?.permissions.includes("orders.update") ?? false;
   const canViewMenu = session?.permissions.includes("products.view") ?? false;
@@ -60,8 +61,34 @@ export default function TablesPage() {
   const changeQuantity = (key: string, change: number) => setCart(items => items.map(item => item.key === key ? { ...item, quantity: item.quantity + change } : item).filter(item => item.quantity > 0));
 
   const submitOrder = useMutation({
-    mutationFn: () => api<ActiveOrder>("/api/orders", { method: "POST", body: JSON.stringify({ idempotencyKey, tableId: selected!.id, guestCount: guests, items: cart.map(item => ({ productId: item.product.id, quantity: item.quantity, notes: item.notes || undefined, modifiers: item.modifiers })) }) }),
-    onSuccess: order => { toast.success(`Pedido #${order.number} enviado a cocina.`); setCart([]); if (selectedId) setRequestKeys(previous => ({ ...previous, [selectedId]: crypto.randomUUID() })); void client.invalidateQueries({ queryKey: ["tables"] }); void client.invalidateQueries({ queryKey: ["orders"] }); setSelectedId(null); },
+    mutationFn: async () => {
+      if (!selected || !idempotencyKey || !session?.id) throw new Error("Selecciona una mesa e inicia sesión.");
+      const input = { idempotencyKey, tableId: selected.id, expectedTableVersion: selected.version, expectedUserId: session.id, guestCount: guests, display: { tableNumber: selected.number, items: cart.map(item => ({ name: item.product.name, quantity: item.quantity })) }, items: cart.map(item => ({ productId: item.product.id, quantity: item.quantity, notes: item.notes || undefined, modifiers: item.modifiers })) };
+      // Persist before sending. If the response is lost, replay the same key.
+      const pending = await queueOrder(session.id, input);
+      try {
+        const order = await api<ActiveOrder>("/api/orders", { method: "POST", body: JSON.stringify(pending.value) });
+        const { acknowledgeOperation } = await import("@/lib/offline/storage");
+        await acknowledgeOperation(session.id, pending.operationId, true);
+        window.dispatchEvent(new Event("rinconcito-order-queue"));
+        return { order, queued: false };
+      } catch (error) {
+        window.dispatchEvent(new Event("rinconcito-order-queue"));
+        if (error instanceof ClientApiError && (error.status === 0 || error.status >= 500 || error.status === 408)) {
+          void import("@/lib/offline/storage").then(({ requestPersistentStorage }) => requestPersistentStorage()).catch(() => {});
+          return { order: null, queued: true };
+        }
+        // Explicit rejection is retained for review; never blindly resubmit with a new key.
+        toast.error(error instanceof Error ? error.message : "Pedido pendiente de revisión.");
+        return { order: null, queued: true };
+      }
+    },
+    onSuccess: result => {
+      if (result.queued) toast.info("Pedido guardado en este dispositivo. Aún no fue enviado a cocina.");
+      else toast.success(`Pedido #${result.order!.number} enviado a cocina.`);
+      setCart([]); if (selectedId) setRequestKeys(previous => ({ ...previous, [selectedId]: crypto.randomUUID() }));
+      void client.invalidateQueries({ queryKey: ["tables"] }); void client.invalidateQueries({ queryKey: ["orders"] }); setSelectedId(null);
+    },
     onError: error => toast.error(error.message)
   });
 
@@ -82,7 +109,7 @@ export default function TablesPage() {
   }, [selected, cart.length, submitOrder, customize, guestAccess, canCreate]);
 
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer); }, []);
-  if (isError) return <QueryError retry={() => void refetch()} />;
+  if (isError && !zones) return <QueryError retry={() => void refetch()} />;
   if (isLoading) return <div className="space-y-4"><PageHeader title="Salón y mesas" /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 12 }).map((_, i) => <Skeleton className="h-48 rounded-xl" key={i} />)}</div></div>;
 
   return (
@@ -120,7 +147,7 @@ export default function TablesPage() {
                   {menu?.categories.map(item => <button key={item.id} type="button" onClick={() => setCategory(item.id)} className={cn("h-8 shrink-0 rounded-md px-3 text-xs font-medium transition", category === item.id ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800")}>{item.name}</button>)}
                 </div>
 
-                {!canViewMenu ? <p className="mt-4 text-sm text-neutral-500">Tu rol permite consultar las mesas, pero no la carta de pedidos.</p> : menuLoading ? <ModuleSkeleton layout="products" /> : menuError ? <QueryError retry={() => void reloadMenu()} /> : !visible.length ? <EmptyState icon={<Utensils />} title="Sin platos" detail="Prueba otra búsqueda o categoría." /> : null}
+                {!canViewMenu ? <p className="mt-4 text-sm text-neutral-500">Tu rol permite consultar las mesas, pero no la carta de pedidos.</p> : menuLoading ? <ModuleSkeleton layout="products" /> : menuError && !menu ? <QueryError retry={() => void reloadMenu()} /> : !visible.length ? <EmptyState icon={<Utensils />} title="Sin platos" detail="Prueba otra búsqueda o categoría." /> : null}
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {visible.map(product => (
                     <article key={product.id} className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">

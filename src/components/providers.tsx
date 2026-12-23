@@ -13,9 +13,11 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 20_000,
       retry: 1,
+      networkMode: "always",
       refetchOnWindowFocus: true,
       refetchOnReconnect: "always"
-    }
+    },
+    mutations: { networkMode: "always" }
   }
 });
 
@@ -29,7 +31,8 @@ export function RealtimeBridge({ children }: { children: React.ReactNode }) {
     let disposed = false;
 
     const connect = async () => {
-      if (!navigator.onLine) { setConnection("offline"); return; }
+      // LAN servers are reachable even when WAN connectivity is unavailable.
+      if (!navigator.onLine) setConnection("offline");
       if (disposed) return;
       setConnection("reconnecting");
       source?.close();
@@ -43,13 +46,14 @@ export function RealtimeBridge({ children }: { children: React.ReactNode }) {
       source.onerror = () => {
         source?.close();
         setConnection(navigator.onLine ? "reconnecting" : "offline");
-        if (navigator.onLine) {
+        if (!disposed) {
           if (reconnectTimer) clearTimeout(reconnectTimer);
           reconnectTimer = setTimeout(() => void connect(), 2_000);
         }
       };
       source.addEventListener("update", event => {
         const payload = JSON.parse((event as MessageEvent).data) as { resource: string; action: string };
+        if (payload.resource === "sync") { void client.invalidateQueries(); return; }
         const keys: Record<string, string[]> = {
           orders: ["orders", "external-orders", "tables", "dashboard"], tables: ["tables", "dashboard"], products: ["products"], reservations: ["reservations", "tables"],
           payments: ["orders", "tables", "cash", "dashboard", "reports"], inventory: ["inventory", "dashboard"],
@@ -60,7 +64,7 @@ export function RealtimeBridge({ children }: { children: React.ReactNode }) {
       });
     };
     const online = () => { void connect(); };
-    const offline = () => { source?.close(); setConnection("offline"); };
+    const offline = () => { void connect(); };
     window.addEventListener("online", online); window.addEventListener("offline", offline);
     void connect();
     return () => { disposed = true; source?.close(); if (reconnectTimer) clearTimeout(reconnectTimer); window.removeEventListener("online", online); window.removeEventListener("offline", offline); };
@@ -70,7 +74,7 @@ export function RealtimeBridge({ children }: { children: React.ReactNode }) {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  useEffect(() => { if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js"); }, []);
+  useEffect(() => { if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {}); }, []);
   return (
     <QueryClientProvider client={queryClient}>
       {children}

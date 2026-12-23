@@ -19,7 +19,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="flex items-center gap-1.5 text-xs font-medium text-neutral-400 transition hover:text-neutral-800 dark:hover:text-white"><ArrowLeft size={13} />Volver a la carta</Link>
           <ThemeSwitcher />
         </header>
-        <div className="flex flex-1 items-center px-6 py-6 lg:px-10"><div className="mx-auto w-full max-w-sm"><div className="flex justify-center"><Image src={LOGO_URL} alt="Logo Rinconcito del Sabor" width={220} height={120} priority className="h-auto w-full max-w-[220px] object-contain" /></div>{children}</div></div>
+        <div className="flex flex-1 items-center px-6 py-6 lg:px-10"><div className="motion-page mx-auto w-full max-w-sm"><div className="flex justify-center"><Image src={LOGO_URL} alt="Logo Rinconcito del Sabor" width={220} height={120} priority className="h-auto w-full max-w-[220px] object-contain" /></div>{children}</div></div>
         <footer className="px-6 py-4 text-center text-[11px] text-neutral-400">© 2026 Rinconcito del Sabor</footer>
       </section>
     </main>

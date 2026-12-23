@@ -132,7 +132,7 @@ export function AppShell({ children, initialSession }: { children: React.ReactNo
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-5 lg:p-6">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-5 lg:p-6"><div key={path} className="motion-page">{children}</div></main>
       </div>
 
       <GlobalSearch permissions={session?.permissions ?? []} open={searchOpen} onClose={() => setSearchOpen(false)} />

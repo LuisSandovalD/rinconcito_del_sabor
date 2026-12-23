@@ -206,6 +206,7 @@ model User {
   firstName           String
   lastName            String
   avatarUrl           String?
+  phone               String?
   status              UserStatus           @default(ACTIVE)
   failedLogins        Int                  @default(0)
   lockedUntil         DateTime?

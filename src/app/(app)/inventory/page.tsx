@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownRight, ArrowUpRight, Boxes, PencilLine, Search } from "lucide-react";
 import { toast } from "sonner";
 import { matchesSearch } from "@/lib/search";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, Input, NativeSelect, Pagination, PageHeader, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from "@/components/ui";
 
@@ -40,7 +41,7 @@ export default function InventoryPage() {
 
   if (isError) return <div className="space-y-4"><PageHeader title="Inventario" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Inventario" /><ModuleSkeleton stats={3} layout="table" /></div>;
+  if (isLoading) return <ModuleLoading module="inventory" />;
 
   return (
     <div className="space-y-4">

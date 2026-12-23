@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock3, MoreHorizontal, Plus, Search, Utensils } from "lucide-react";
 import { toast } from "sonner";
 import { matchesSearch } from "@/lib/search";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api, money } from "@/lib/client-api";
 import { Button, EmptyState, Input, Pagination, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -47,7 +48,7 @@ export default function ProductsPage() {
 
   if (isError) return <div className="space-y-4"><PageHeader title="Productos y menú" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Productos y menú" /><ModuleSkeleton stats={0} layout="products" /></div>;
+  if (isLoading) return <ModuleLoading module="products" />;
 
   return (
     <div className="space-y-4">
@@ -72,7 +73,7 @@ export default function ProductsPage() {
         {products.map(product => {
           const state = availability.find(item => item.id === product.availability)!;
           return (
-            <article key={product.id} className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+            <article key={product.id} className="motion-surface overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
               <div className="relative h-36 bg-neutral-100 dark:bg-neutral-800">
                 {product.imageUrl ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 33vw, 260px" className="object-cover" /> : <div className="flex h-full items-center justify-center text-neutral-300 dark:text-neutral-600"><Utensils size={30} /></div>}
                 <button type="button" className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-white/90 text-neutral-500 dark:bg-neutral-900/90 dark:text-neutral-400"><MoreHorizontal size={15} /></button>

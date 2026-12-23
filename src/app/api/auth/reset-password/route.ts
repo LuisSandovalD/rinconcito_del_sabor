@@ -18,7 +18,8 @@ export async function POST(request: Request) {
     const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
     await db.$transaction(async tx => {
       await tx.user.update({ where: { id: reset.userId }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
-      await tx.passwordResetToken.update({ where: { id: reset.id }, data: { usedAt: new Date() } });
+      const consumed = await tx.passwordResetToken.updateMany({ where: { id: reset.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
+      if (!consumed.count) throw new ValidationError("El enlace venció o ya fue utilizado.");
       await tx.session.updateMany({ where: { userId: reset.userId, revokedAt: null }, data: { revokedAt: new Date() } });
       await recordAudit(tx, { userId: reset.userId, action: "PASSWORD_RESET_COMPLETED", module: "security", entity: "User", entityId: reset.userId, ip });
     });

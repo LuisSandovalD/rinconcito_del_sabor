@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, Calculator, CheckCircle2, CircleDollarSign, CreditCard, Landmark, Plus, ReceiptText, Search, Smartphone, WalletCards, X } from "lucide-react";
 import { toast } from "sonner";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api, elapsed, money } from "@/lib/client-api";
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, PageHeader, Separator, StatCard } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,7 @@ export default function CashPage() {
 
   if (cashError || isError) return <div className="space-y-4"><PageHeader title="Caja" /><QueryError retry={() => { void reloadCash(); void refetch(); }} /></div>;
 
-  if (cashLoading || isLoading) return <div className="space-y-4"><PageHeader title="Caja" /><ModuleSkeleton stats={3} layout="table" /></div>;
+  if (cashLoading || isLoading) return <ModuleLoading module="cash" />;
 
   if (!cash?.session) return (
     <div className="flex min-h-[calc(100dvh-120px)] items-center justify-center">

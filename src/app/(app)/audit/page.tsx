@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, Clock3, Search, ShieldCheck, UserRound } from "lucide-react";
 import { matchesSearch } from "@/lib/search";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
 import { Alert, AlertDescription, Badge, EmptyState, Input, Pagination, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 
@@ -17,9 +18,11 @@ export default function AuditPage() {
 
   if (isError) return <div className="space-y-4"><PageHeader title="Auditoría" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Auditoría" /><ModuleSkeleton stats={0} layout="table" /></div>;
+  if (isLoading) return <ModuleLoading module="audit" />;
 
-  const filtered = data.filter(log => matchesSearch(search, log.action, log.module, log.user?.firstName, log.user?.lastName));
+  const actionLabel = (action: string) => ({ PASSWORD_CHANGED: "Contraseña actualizada", PROFILE_UPDATED: "Perfil actualizado" }[action] ?? action.replaceAll("_", " ").toLowerCase());
+  const moduleLabel = (module: string) => ({ security: "Seguridad", users: "Usuarios" }[module] ?? module);
+  const filtered = data.filter(log => matchesSearch(search, log.action, actionLabel(log.action), log.module, moduleLabel(log.module), log.user?.firstName, log.user?.lastName));
   const pageSize = 12;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -61,10 +64,10 @@ export default function AuditPage() {
                     <TableCell className="py-2.5">
                       <div className="flex items-center gap-2.5">
                         <Archive size={15} className="shrink-0 text-neutral-400" />
-                        <strong className="text-sm font-medium capitalize text-neutral-900 dark:text-white">{log.action.replaceAll("_", " ").toLowerCase()}</strong>
+                        <strong className="text-sm font-medium capitalize text-neutral-900 dark:text-white">{actionLabel(log.action)}</strong>
                       </div>
                     </TableCell>
-                    <TableCell className="py-2.5"><Badge tone="neutral" className="rounded-md px-2 py-0 text-[10px]">{log.module}</Badge></TableCell>
+                    <TableCell className="py-2.5"><Badge tone="neutral" className="rounded-md px-2 py-0 text-[10px]">{moduleLabel(log.module)}</Badge></TableCell>
                     <TableCell className="py-2.5"><span className="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400"><UserRound size={14} />{log.user ? `${log.user.firstName} ${log.user.lastName}` : "Sistema"}</span></TableCell>
                     <TableCell className="py-2.5"><span className="flex items-center gap-2 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400"><Clock3 size={14} />{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Lima" }).format(new Date(log.createdAt))}</span></TableCell>
                     <TableCell className="py-2.5"><span className="text-sm text-neutral-500 dark:text-neutral-400">{log.entity ? `${log.entity}${log.entityId ? ` · ${log.entityId.slice(0, 10)}` : ""}` : "—"}</span></TableCell>

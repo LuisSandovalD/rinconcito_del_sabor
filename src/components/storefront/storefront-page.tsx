@@ -12,7 +12,7 @@ import { ProductCard } from "@/components/storefront/product-card";
 import { StorefrontHero } from "@/components/storefront/storefront-hero";
 import { StorefrontFooter, StorefrontHeader } from "@/components/storefront/storefront-nav";
 import type { CheckoutData, PublicOrderResult, StorefrontMenu, StorefrontProduct, StorefrontUser } from "@/components/storefront/types";
-import StorefrontLoading from "./StorefrontLoading";
+import { StorefrontPageSkeleton } from "@/components/loading/public-loading";
 
 const INITIAL_FORM: CheckoutData = {
   type: "TAKEAWAY",
@@ -156,8 +156,10 @@ export function StorefrontPage() {
     setCartOpen(false);
   };
 
+  if (isLoading) return <StorefrontPageSkeleton />;
+
   return (
-    <main className="min-h-dvh overflow-x-clip bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+    <main className="motion-page min-h-dvh overflow-x-clip bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <StorefrontHeader name={settings?.tradeName ?? "Nuestra tienda"} cartCount={cartCount} user={user} onCartOpen={() => setCartOpen(true)} />
       <StorefrontHero name={settings?.tradeName ?? "Nuestra tienda"} featured={products} catalog={categories.flatMap(category => category.products)} search={search} onSearch={value => {
         setSearch(value);
@@ -179,9 +181,7 @@ export function StorefrontPage() {
             </div>
           </div>
 
-          {isLoading ? (
-            <div className="py-10"><StorefrontLoading /></div>
-          ) : menuUnavailable || !hasProducts ? (
+          {menuUnavailable || !hasProducts ? (
             <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-16 text-center">
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-neutral-200 bg-white text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">{menuUnavailable ? <Fish size={24} strokeWidth={1.5} /> : <Soup size={24} strokeWidth={1.5} />}</span>
               <h3 className="mt-5 text-xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">{menuUnavailable ? "Estamos preparando nuestra carta" : "Nuestra carta estará disponible pronto"}</h3>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, ExternalLink, MapPin, ShieldCheck, XCircle } from "lucide-react";
+import { ConsentDetailsSkeleton } from "@/components/loading/public-loading";
 import { api, money } from "@/lib/client-api";
 import { ThemeSwitcher } from "@/components/theme";
 
@@ -53,11 +54,11 @@ export function DeliveryConsentPage() {
     <main className="min-h-dvh bg-neutral-50 text-neutral-900 dark:bg-[#040506] dark:text-white">
       <header className="border-b border-neutral-200 bg-white px-5 py-3 dark:border-[#1b1c1e] dark:bg-[#07080a]"><div className="mx-auto flex max-w-2xl items-center justify-between"><Link href="/" className="text-sm text-neutral-500">Rinconcito del Sabor</Link><ThemeSwitcher /></div></header>
       <section className="mx-auto flex max-w-2xl px-5 py-12 sm:py-20">
-        <div className="w-full rounded-3xl border border-neutral-200 bg-white p-6 shadow-xl shadow-neutral-200/50 dark:border-[#363739] dark:bg-[#07080a] dark:shadow-black/30 sm:p-10">
+        <div className="motion-page w-full rounded-3xl border border-neutral-200 bg-white p-6 shadow-xl shadow-neutral-200/50 dark:border-[#363739] dark:bg-[#07080a] dark:shadow-black/30 sm:p-10">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ff6363] text-white"><ShieldCheck size={27} /></span>
           <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.1em] text-[#ff6363]">Confirmación protegida</p>
           <h1 className="mt-3 text-3xl font-medium">¿Aceptas recibir este pedido?</h1>
-          {!details && !error && <p className="mt-4 text-sm text-neutral-500">Verificando el enlace…</p>}
+          {!details && !error && <ConsentDetailsSkeleton />}
           {error && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
           {details && <>
             <p className="mt-4 text-sm leading-6 text-neutral-500 dark:text-[#9c9c9d]">Hola {details.recipientName}. <strong className="text-neutral-800 dark:text-white">{details.senderName}</strong> indicó que tú recibirás el pedido #{details.orderNumber}. No llegará a cocina hasta que lo confirmes.</p>

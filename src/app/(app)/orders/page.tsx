@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, ChefHat, ClipboardList, Clock3 } from "lucide-react";
 import { toast } from "sonner";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { matchesSearch } from "@/lib/search";
 import { tableStatusLabels } from "@/components/tables/table-card";
 import { api, elapsed, money } from "@/lib/client-api";
@@ -30,7 +31,7 @@ export default function OrdersPage() {
 
   if (isError) return <div className="space-y-4"><PageHeader title="Pedidos activos" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Pedidos activos" /><ModuleSkeleton stats={0} layout="cards" /></div>;
+  if (isLoading) return <ModuleLoading module="orders" />;
 
   const filtered = data.filter(order => (status === "all" || order.status === status) && matchesSearch(search, order.number, order.table?.number, order.waiter?.firstName, ...order.items.map(item => item.productName)));
   const pageSize = 8;
@@ -50,7 +51,7 @@ export default function OrdersPage() {
             const progress = Math.round(readyCount / Math.max(order.items.length, 1) * 100);
 
             return (
-              <article key={order.id} className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+              <article key={order.id} className="motion-surface overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
                 <header className="flex items-start justify-between gap-3 border-b border-neutral-100 px-4 py-3 dark:border-neutral-800">
                   <div><span className="text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-400">{order.table ? `Mesa ${String(order.table.number).padStart(2, "0")}` : "Para llevar"}</span><h3 className="mt-0.5 text-sm font-semibold text-neutral-900 dark:text-white">Pedido #{order.number}</h3></div>
                   <Badge tone={order.status === "READY" ? "success" : order.status === "PENDING_PAYMENT" ? "warning" : "neutral"} className="rounded-md px-2 py-0 text-[10px]">{tableStatusLabels[order.status] ?? order.status}</Badge>
@@ -59,7 +60,7 @@ export default function OrdersPage() {
                 <div className="px-4 py-3">
                   <div className="flex items-center gap-4 text-xs text-neutral-400"><span className="flex items-center gap-1.5"><Clock3 size={13} />{order.sentAt ? `${elapsed(order.sentAt)} min` : "Nuevo"}</span><span className="flex items-center gap-1.5"><ChefHat size={13} />{readyCount}/{order.items.length} listos</span><span className="ml-auto">{order.waiter?.firstName ?? "Equipo"}</span></div>
 
-                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-neutral-500 dark:bg-neutral-400 transition-all" style={{ width: `${progress}%` }} /></div>
+                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="motion-progress h-full rounded-full bg-neutral-500 dark:bg-neutral-400 transition-all" style={{ width: `${progress}%` }} /></div>
 
                   <div className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
                     {order.items.map(item => {

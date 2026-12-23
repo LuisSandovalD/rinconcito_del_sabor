@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { matchesSearch } from "@/lib/search";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
 import { Badge, Button, Input, Pagination, PageHeader, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 import { CreateUserDialog, type UserRoleOption } from "@/components/users/create-user-dialog";
@@ -29,7 +30,7 @@ export default function UsersPage() {
 
   if (isError) return <div className="space-y-4"><PageHeader title="Usuarios y roles" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  if (isLoading || !data) return <div className="space-y-4"><PageHeader title="Usuarios y roles" /><ModuleSkeleton stats={3} layout="table" /></div>;
+  if (isLoading || !data) return <ModuleLoading module="users" />;
 
   const filteredUsers = data.users.filter(user => matchesSearch(search, user.firstName, user.lastName, user.email));
   const pageSize = 8;

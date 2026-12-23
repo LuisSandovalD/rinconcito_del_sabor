@@ -24,6 +24,14 @@ async function request<T>(path: string, init: RequestInit = {}) {
   return body.data;
 }
 
+async function expectFailure(path: string, status: number, init: RequestInit = {}, sessionCookie = cookie) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", origin: baseUrl, ...(sessionCookie ? { cookie: sessionCookie } : {}), ...init.headers }
+  });
+  if (response.status !== status) throw new Error(`${path}: expected HTTP ${status}, received ${response.status}`);
+}
+
 const login = await request<{ kind: "staff"; name: string }>("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email: "admin@rinconcito.pe", password }) });
 const zones = await request<Array<{ tables: Array<{ id: string; number: number; status: string }> }>>("/api/tables");
 const catalog = await request<{ products: Array<{ id: string; name: string }> }>("/api/products?available=true");
@@ -59,8 +67,15 @@ if (!externalOrders.some(item => item.id === external.id)) throw new Error("Exte
 
 const dashboard = await request<{ sales: { count: number }; kitchen: { completed: number } }>("/api/dashboard?range=today");
 if (!dashboard.sales.count || !dashboard.kitchen.completed) throw new Error("Dashboard did not include completed sales and kitchen activity.");
-const profile = await request<{ firstName: string; lastName: string; avatarUrl: string | null; email: string; roles: string[] }>("/api/profile");
-await request("/api/profile", { method: "PATCH", body: JSON.stringify({ firstName: profile.firstName, lastName: profile.lastName, avatarUrl: profile.avatarUrl }) });
+const profile = await request<{ id: string; firstName: string; lastName: string; avatarUrl: string | null; email: string; roles: string[]; permissions: string[]; phone: string | null; createdAt: string; updatedAt: string; lastLoginAt: string | null }>("/api/profile");
+if (!profile.id || !profile.email || !profile.roles.length || !profile.permissions.length || !profile.createdAt || !profile.updatedAt || !profile.lastLoginAt) throw new Error("Incomplete profile.");
+for (const key of ["passwordHash", "password", "sessions", "failedLogins", "lockedUntil", "passwordResetTokens"]) {
+  if (key in profile) throw new Error("Profile exposed sensitive account data.");
+}
+const patchProfile = { firstName: profile.firstName, lastName: profile.lastName, avatarUrl: profile.avatarUrl, phone: "+51 999 123 456" };
+await request("/api/profile", { method: "PATCH", body: JSON.stringify(patchProfile) });
+if ((await request<typeof profile>("/api/profile")).phone !== patchProfile.phone) throw new Error("Profile phone not persisted.");
+await expectFailure("/api/profile", 400, { method: "PATCH", body: JSON.stringify({ ...patchProfile, roles: ["Administrador"] }) });
 const customer = await request<{ id: string }>("/api/customers", { method: "POST", body: JSON.stringify({ name: "Cliente E2E", phone: null, email: null }) });
 if (!(await request<Array<{ id: string }>>("/api/customers")).some(row => row.id === customer.id)) throw new Error("Customer directory is incomplete.");
 await request("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email: "cocina@rinconcito.pe", password }) });
@@ -71,5 +86,20 @@ await request("/api/auth/unified-login", { method: "POST", body: JSON.stringify(
 const waiterDashboard = await request<{ sales: unknown; tables: unknown; inventory: unknown }>("/api/dashboard?range=week");
 if (waiterDashboard.sales !== null || waiterDashboard.inventory !== null || !waiterDashboard.tables) throw new Error("Waiter dashboard permissions are incorrect.");
 await request("/api/reservations");
+
+// Exercise the password flow using the isolated test waiter's account.
+const firstWaiterSession = cookie;
+await request("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email: "mesero@rinconcito.pe", password }) });
+const secondWaiterSession = cookie;
+const newPassword = "Ci-Changed-Password-2026";
+const change = { currentPassword: password, newPassword, confirmPassword: newPassword };
+await expectFailure("/api/profile/password", 400, { method: "POST", body: JSON.stringify({ ...change, currentPassword: "IncorrectPassword123" }) });
+await expectFailure("/api/profile/password", 400, { method: "POST", body: JSON.stringify({ ...change, confirmPassword: "DoesNotMatch123" }) });
+await request("/api/profile/password", { method: "POST", body: JSON.stringify(change) });
+await expectFailure("/api/profile", 401, {}, firstWaiterSession);
+await expectFailure("/api/profile", 401, {}, secondWaiterSession);
+await expectFailure("/api/auth/unified-login", 401, { method: "POST", body: JSON.stringify({ email: "mesero@rinconcito.pe", password }) }, "");
+await request("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email: "mesero@rinconcito.pe", password: newPassword }) });
+await request("/api/profile");
 
 console.info(JSON.stringify({ user: login.name, table: table.number, order: order.number, total: order.total, payments: sale.payments.length, finalTableStatus: finalTable.status, reservation: "CONFIRMED", externalOrder: "SENT", auditEvents: audits.length }, null, 2));

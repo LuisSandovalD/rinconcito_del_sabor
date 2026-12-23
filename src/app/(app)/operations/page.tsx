@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, CalendarDays, Check, Clock3, ExternalLink, MapPin, PackageCheck, Phone, Plus, ShoppingBag, Users } from "lucide-react";
 import { toast } from "sonner";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api, money } from "@/lib/client-api";
 import { Badge, Button, EmptyState, Input, PageHeader } from "@/components/ui";
 import { matchesSearch } from "@/lib/search";
@@ -41,7 +42,7 @@ export default function OperationsPage() {
 
     if (ordersError || reservationsError) return <div className="space-y-4"><PageHeader title="Reservas y pedidos externos" /><QueryError retry={() => { void reloadOrders(); void reloadReservations(); }} /></div>;
 
-    if (sessionLoading || loadingOrders || loadingReservations) return <div className="space-y-4"><PageHeader title="Reservas y pedidos externos" /><ModuleSkeleton stats={0} layout="table" /></div>;
+    if (sessionLoading || loadingOrders || loadingReservations) return <ModuleLoading module="operations" />;
 
     return (
         <div className="space-y-4">

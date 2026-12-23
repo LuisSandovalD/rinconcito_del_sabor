@@ -31,6 +31,7 @@ export function Button({
   variant = "default",
   size = "default",
   loading,
+  disabled,
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -50,7 +51,7 @@ export function Button({
         sizeClasses[size],
         className
       )}
-      disabled={loading || props.disabled}
+      disabled={loading || disabled}
       {...props}
     >
       {loading && <LoaderCircle className="animate-spin" aria-hidden="true" />}

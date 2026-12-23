@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { api, elapsed } from "@/lib/client-api";
 import { Button, EmptyState } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { KitchenSkeleton, QueryError } from "@/components/module-states";
+import { KitchenPageSkeleton, QueryError } from "@/components/module-states";
 import { useConnection } from "@/components/providers";
 
 type Item = { id: string; productName: string; quantity: number; status: string; notes?: string | null; modifiers: Array<{ name: string }>; product: { station?: { id: string; name: string } | null } };
@@ -90,6 +90,8 @@ export default function KitchenPage() {
     }
   };
 
+  if (isLoading) return <KitchenPageSkeleton />;
+
   return (
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
       <header className="sticky top-0 z-30 border-b border-neutral-800 bg-neutral-950">
@@ -119,9 +121,7 @@ export default function KitchenPage() {
       </header>
 
       <div className="p-2">
-        {isError && !orders.length ? <QueryError retry={() => void refetch()} /> : isLoading ? (
-          <KitchenSkeleton />
-        ) : !filtered.length ? (
+        {isError && !orders.length ? <QueryError retry={() => void refetch()} /> : !filtered.length ? (
           <div className="mt-8"><EmptyState icon={<ChefHat />} title="Cocina al día" detail="Las nuevas comandas aparecerán aquí automáticamente." /></div>
         ) : (
           <section className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -134,7 +134,7 @@ export default function KitchenPage() {
               const progress = Math.round(done / Math.max(order.items.length, 1) * 100);
 
               return (
-                <article key={order.id} className={cn("overflow-hidden rounded-lg border bg-neutral-900/70", urgent ? "border-red-900" : warning ? "border-amber-900" : ready ? "border-emerald-900" : "border-neutral-800")}>
+                <article key={order.id} className={cn("motion-surface overflow-hidden rounded-lg border bg-neutral-900/70", urgent ? "border-red-900" : warning ? "border-amber-900" : ready ? "border-emerald-900" : "border-neutral-800")}>
                   <div className="flex items-center justify-between border-b border-neutral-800 px-3 py-2">
                     <span className={cn("text-[10px] font-medium uppercase tracking-wide", urgent ? "text-red-400" : warning ? "text-amber-400" : ready ? "text-emerald-400" : "text-neutral-500")}>{order.priority !== "NORMAL" ? order.priority : `Orden #${order.number}`}</span>
                     <span className="max-w-[55%] truncate text-right text-[10px] text-neutral-500">{order.tickets.map(t => t.station.name).join(" · ")}</span>

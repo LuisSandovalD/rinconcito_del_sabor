@@ -59,7 +59,7 @@ export function AppShell({ children, initialSession }: { children: React.ReactNo
     if (initialSession.permissions.includes("customers.view")) void client.prefetchQuery({ queryKey: ["customers"], queryFn: () => api("/api/customers") });
   }, [client, initialSession]);
 
-  const filteredNav = nav.filter(item => session && (item.href === "/dashboard" || session.permissions.includes(item.permission)));
+  const filteredNav = nav.filter(item => session && (item.href === "/dashboard" || (item.href === "/operations" && session.permissions.includes("reservations.view")) || session.permissions.includes(item.permission)));
 
   const logout = async () => {
     await api("/api/auth/logout", { method: "POST" });
@@ -123,7 +123,7 @@ export function AppShell({ children, initialSession }: { children: React.ReactNo
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white/95 px-4 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 sm:px-5">
           <button type="button" onClick={() => setMobileOpen(true)} aria-label="Abrir menú" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-900 lg:hidden"><Menu size={19} /></button>
 
-          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-left text-sm text-neutral-400 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800 sm:max-w-sm"><Search size={15} /><span className="truncate">Buscar mesa, pedido o producto...</span><kbd className="ml-auto hidden items-center gap-1 rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[9px] text-neutral-400 dark:border-neutral-700 dark:bg-neutral-950 sm:flex"><Command size={10} />K</kbd></button>
+          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-left text-sm text-neutral-400 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800 sm:max-w-sm"><Search size={15} /><span className="truncate">Buscar módulos...</span><kbd className="ml-auto hidden items-center gap-1 rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[9px] text-neutral-400 dark:border-neutral-700 dark:bg-neutral-950 sm:flex"><Command size={10} />K</kbd></button>
 
           <div className="ml-auto flex items-center gap-1">
             <span className="hidden items-center gap-1.5 text-xs text-neutral-400 sm:flex"><span className={cn("h-1.5 w-1.5 rounded-full", connection === "connected" ? "bg-emerald-500" : connection === "offline" ? "bg-red-500" : "bg-amber-500")} />{connectionLabel}</span>

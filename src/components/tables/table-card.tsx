@@ -2,7 +2,7 @@ import { ArrowRight, Clock3, Users, Utensils } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { money } from "@/lib/client-api";
 
-export const tableStatusLabels: Record<string, string> = { FREE: "Disponible", BLOCKED: "Bloqueada", TO_CLEAN: "Por limpiar", WAITING_ORDER: "Esperando pedido", CONFIRMED: "Confirmado", RESERVED: "Reservada", NEW: "Por autorizar", SENT: "En cocina", RECEIVED: "Recibido", PREPARING: "Preparando", PARTIALLY_READY: "Parcialmente listo", READY: "Listo para entregar", WAITING_DELIVERY: "Esperando entrega", WAITING_BILL: "Solicitó cuenta", PENDING_PAYMENT: "Pendiente de pago", OCCUPIED: "Ocupada", DELIVERED: "Entregado", PAID: "Pagado" };
+export const tableStatusLabels: Record<string, string> = { FREE: "Disponible", BLOCKED: "Bloqueada", TO_CLEAN: "Por limpiar", WAITING_ORDER: "Esperando pedido", CONFIRMED: "Confirmado", RESERVED: "Reservada", NEW: "Por autorizar", SENT: "En cocina", RECEIVED: "Recibido", PREPARING: "Preparando", PARTIALLY_READY: "Parcialmente listo", READY: "Listo para entregar", WAITING_DELIVERY: "Esperando entrega", WAITING_BILL: "Solicitó cuenta", PENDING_PAYMENT: "Pendiente de pago", OCCUPIED: "Ocupada", DELIVERED: "Entregado", PAID: "Pagado", CANCELLED: "Cancelado", VOIDED: "Anulado" };
 type TableCardData = { number: number; capacity: number; status: string; orders: Array<{ number: number; total: string; waiter?: { firstName: string } | null; items: Array<{ status: string; quantity: number }> }>; tableSessions: Array<{ openedAt: string; guestCount: number }> };
 
 export function TableCard({ table, now, onOpen }: { table: TableCardData; now: number; onOpen: () => void }) {

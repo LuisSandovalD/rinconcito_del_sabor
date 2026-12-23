@@ -5,9 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, ChefHat, Clock3, Flame, Maximize, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { api, elapsed } from "@/lib/client-api";
-import { Button, EmptyState, Skeleton } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { QueryError } from "@/components/module-states";
+import { KitchenSkeleton, QueryError } from "@/components/module-states";
 import { useConnection } from "@/components/providers";
 
 type Item = { id: string; productName: string; quantity: number; status: string; notes?: string | null; modifiers: Array<{ name: string }>; product: { station?: { id: string; name: string } | null } };
@@ -29,7 +29,7 @@ export default function KitchenPage() {
   const { data: orders = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["orders", "kitchen"],
     queryFn: ({ signal }) => api<Order[]>("/api/orders?view=kitchen", { signal }),
-    refetchInterval: connection === "connected" ? 5000 : 2000,
+    refetchInterval: 2000,
     refetchIntervalInBackground: true,
     refetchOnReconnect: "always",
     refetchOnWindowFocus: "always",
@@ -81,6 +81,7 @@ export default function KitchenPage() {
 
   const markAll = async (order: Order) => {
     const pending = order.items.filter(item => item.status !== "READY" && item.status !== "DELIVERED");
+    if (!pending.length) return;
     try {
       const result = await mutation.mutateAsync({ url: `/api/orders/${order.id}/items/ready`, body: { itemIds: pending.map(item => item.id) } });
       toast.success(result.status === "READY" ? `Pedido #${order.number} listo para entregar.` : "Platos de la estación listos.");
@@ -119,7 +120,7 @@ export default function KitchenPage() {
 
       <div className="p-2">
         {isError && !orders.length ? <QueryError retry={() => void refetch()} /> : isLoading ? (
-          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="space-y-3 rounded-lg border border-neutral-800 bg-neutral-900 p-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-9 w-28" /><Skeleton className="h-2 w-full" />{Array.from({ length: 4 }, (_, n) => <Skeleton key={n} className="h-12 w-full" />)}<Skeleton className="h-8 w-28" /></div>)}</div>
+          <KitchenSkeleton />
         ) : !filtered.length ? (
           <div className="mt-8"><EmptyState icon={<ChefHat />} title="Cocina al día" detail="Las nuevas comandas aparecerán aquí automáticamente." /></div>
         ) : (
@@ -158,7 +159,7 @@ export default function KitchenPage() {
                   </div>
                   <footer className="flex items-center gap-2 px-3 py-2">
                     <div className="min-w-0 flex-1"><span className="block text-[9px] text-neutral-500">MESERO</span><strong className="block truncate text-xs font-medium text-neutral-300">{order.waiter?.firstName ?? "Equipo"}</strong></div>
-                    {order.status === "SENT" ? <Button loading={mutation.isPending} onClick={() => mutation.mutate({ url: `/api/orders/${order.id}/status`, body: { action: "start" } })} className="h-8 gap-1 rounded-md px-3 text-xs"><Flame size={13} />Iniciar</Button> : ready ? <div className="flex h-8 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 text-xs text-neutral-300"><BellRing size={13} />Listo</div> : <Button loading={mutation.isPending} onClick={() => void markAll(order)} className="h-8 gap-1 rounded-md px-3 text-xs"><Check size={13} />Todo listo</Button>}
+                    {order.status === "SENT" ? <Button loading={mutation.isPending} onClick={() => mutation.mutate({ url: `/api/orders/${order.id}/status`, body: { action: "start" } })} className="h-8 gap-1 rounded-md px-3 text-xs"><Flame size={13} />Iniciar</Button> : (ready || done === order.items.length) ? <div className="flex h-8 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 text-xs text-neutral-300"><BellRing size={13} />Listo</div> : <Button loading={mutation.isPending} onClick={() => void markAll(order)} className="h-8 gap-1 rounded-md px-3 text-xs"><Check size={13} />Todo listo</Button>}
                   </footer>
                 </article>
               );

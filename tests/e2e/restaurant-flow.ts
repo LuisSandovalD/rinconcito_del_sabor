@@ -67,5 +67,9 @@ await request("/api/auth/unified-login", { method: "POST", body: JSON.stringify(
 const kitchenDashboard = await request<{ sales: unknown; inventory: unknown; kitchen: unknown }>("/api/dashboard?range=today");
 if (kitchenDashboard.sales !== null || kitchenDashboard.inventory !== null || !kitchenDashboard.kitchen) throw new Error("Dashboard exposed restricted financial/inventory data.");
 await request("/api/orders?view=kitchen");
+await request("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email: "mesero@rinconcito.pe", password }) });
+const waiterDashboard = await request<{ sales: unknown; tables: unknown; inventory: unknown }>("/api/dashboard?range=week");
+if (waiterDashboard.sales !== null || waiterDashboard.inventory !== null || !waiterDashboard.tables) throw new Error("Waiter dashboard permissions are incorrect.");
+await request("/api/reservations");
 
 console.info(JSON.stringify({ user: login.name, table: table.number, order: order.number, total: order.total, payments: sale.payments.length, finalTableStatus: finalTable.status, reservation: "CONFIRMED", externalOrder: "SENT", auditEvents: audits.length }, null, 2));

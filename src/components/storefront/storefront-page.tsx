@@ -159,7 +159,7 @@ export function StorefrontPage() {
   return (
     <main className="min-h-dvh overflow-x-clip bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <StorefrontHeader name={settings?.tradeName ?? "Nuestra tienda"} cartCount={cartCount} user={user} onCartOpen={() => setCartOpen(true)} />
-      <StorefrontHero name={settings?.tradeName ?? "Nuestra tienda"} featured={products} search={search} onSearch={value => {
+      <StorefrontHero name={settings?.tradeName ?? "Nuestra tienda"} featured={products} catalog={categories.flatMap(category => category.products)} search={search} onSearch={value => {
         setSearch(value);
         setActiveCategory(null);
 

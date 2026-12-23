@@ -6,9 +6,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, BellRing, Check, ChefHat, CircleMinus, CirclePlus, Clock3, Minus, Plus, QrCode, Search, ShoppingBag, Users, Utensils, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, money } from "@/lib/client-api";
-import { Button, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Button, EmptyState, Input, PageHeader } from "@/components/ui";
 import { matchesSearch } from "@/lib/search";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading, ProductGridSkeleton } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { TableCard, tableStatusLabels as labels } from "@/components/tables/table-card";
 import { cn } from "@/lib/utils";
 import { ProductCustomizerDialog } from "@/components/tables/product-customizer-dialog";
@@ -83,7 +84,7 @@ export default function TablesPage() {
 
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer); }, []);
   if (isError) return <QueryError retry={() => void refetch()} />;
-  if (isLoading) return <div className="space-y-4"><PageHeader title="Salón y mesas" /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 12 }).map((_, i) => <Skeleton className="h-48 rounded-xl" key={i} />)}</div></div>;
+  if (isLoading) return <ModuleLoading module="tables" />;
 
   return (
     <div className="space-y-4">
@@ -102,7 +103,7 @@ export default function TablesPage() {
       </section>
       {!currentZone?.tables.some(table => tableFilter === "all" || (tableFilter === "FREE" ? table.status === "FREE" : table.status !== "FREE")) && <EmptyState icon={<Utensils />} title="No hay mesas en esta selección" detail="Prueba otro estado o zona." />}
       {selected && (
-        <div className="fixed inset-0 z-[100] bg-black/50">
+        <div className="motion-overlay fixed inset-0 z-[100] bg-black/50">
           <section className="flex h-dvh w-full flex-col bg-neutral-50 dark:bg-neutral-950">
             <header className="flex h-14 items-center gap-3 border-b border-neutral-200 bg-white px-4 dark:border-neutral-800 dark:bg-neutral-900">
               <button type="button" disabled={submitOrder.isPending} onClick={() => setSelectedId(null)} className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"><ArrowLeft size={18} /></button>
@@ -120,10 +121,10 @@ export default function TablesPage() {
                   {menu?.categories.map(item => <button key={item.id} type="button" onClick={() => setCategory(item.id)} className={cn("h-8 shrink-0 rounded-md px-3 text-xs font-medium transition", category === item.id ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800")}>{item.name}</button>)}
                 </div>
 
-                {!canViewMenu ? <p className="mt-4 text-sm text-neutral-500">Tu rol permite consultar las mesas, pero no la carta de pedidos.</p> : menuLoading ? <ModuleSkeleton layout="products" /> : menuError ? <QueryError retry={() => void reloadMenu()} /> : !visible.length ? <EmptyState icon={<Utensils />} title="Sin platos" detail="Prueba otra búsqueda o categoría." /> : null}
+                {!canViewMenu ? <p className="mt-4 text-sm text-neutral-500">Tu rol permite consultar las mesas, pero no la carta de pedidos.</p> : menuLoading ? <ProductGridSkeleton tableMenu /> : menuError ? <QueryError retry={() => void reloadMenu()} /> : !visible.length ? <EmptyState icon={<Utensils />} title="Sin platos" detail="Prueba otra búsqueda o categoría." /> : null}
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {visible.map(product => (
-                    <article key={product.id} className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+                    <article key={product.id} className="motion-surface overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
                       <button type="button" disabled={!canCreate || submitOrder.isPending} onClick={() => setCustomize(product)} className="block w-full text-left">
                         {product.imageUrl ? <div className="relative aspect-[4/3] w-full"><Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 768px) 50vw, 240px" className="object-cover" /></div> : <div className="flex aspect-[4/3] w-full items-center justify-center bg-neutral-100 text-neutral-300 dark:bg-neutral-800 dark:text-neutral-600"><Utensils size={28} /></div>}
                         <div className="p-3"><span className="text-[10px] font-medium uppercase tracking-[0.12em] text-neutral-400">{product.category.name}</span><h3 className="mt-1 truncate text-sm font-semibold text-neutral-900 dark:text-white">{product.name}</h3>{product.description && <p className="mt-1 line-clamp-2 min-h-8 text-xs leading-4 text-neutral-500 dark:text-neutral-400">{product.description}</p>}<span className="mt-2 flex items-center gap-1 text-xs text-neutral-400"><Clock3 size={12} />{product.estimatedMinutes ?? 10} min</span></div>

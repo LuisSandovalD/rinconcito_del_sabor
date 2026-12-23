@@ -1,4 +1,3 @@
-import { ModuleSkeleton } from "@/components/module-states";
-import { PageHeader } from "@/components/ui";
+import { ModuleLoading } from "@/components/loading/module-loading";
 
-export default function Loading() { return <div className="space-y-4"><PageHeader title="Configuración" /><ModuleSkeleton layout="form" stats={0} /></div>; }
+export default function Loading() { return <ModuleLoading module="settings" />; }

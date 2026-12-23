@@ -50,9 +50,9 @@ export function CartDrawer(props: CartDrawerProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Tu pedido">
+    <div className="motion-overlay fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Tu pedido">
       <button type="button" aria-label="Cerrar pedido" onClick={onClose} className="absolute inset-0 h-full w-full cursor-default" />
-      <aside className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-neutral-50 text-neutral-900 shadow-[-24px_0_60px_rgba(0,0,0,0.2)] dark:bg-[#040506] dark:text-white dark:shadow-[-24px_0_80px_rgba(0,0,0,0.7)]">
+      <aside className="motion-drawer absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-neutral-50 text-neutral-900 shadow-[-24px_0_60px_rgba(0,0,0,0.2)] dark:bg-[#040506] dark:text-white dark:shadow-[-24px_0_80px_rgba(0,0,0,0.7)]">
         <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-5 py-4 dark:border-[#1b1c1e] dark:bg-[#07080a]">
           <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 text-neutral-600 dark:border-[#363739] dark:bg-[#111214] dark:text-[#e6e6e6]"><ShoppingBag size={18} /></span><div><p className="font-mono text-[10px] uppercase tracking-[0.08em] text-neutral-400 dark:text-[#6a6b6c]">Pedido en línea</p><h2 className="text-lg font-medium">Tu selección</h2></div></div>
           <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-[#111214] dark:hover:text-white"><X size={18} /></button>

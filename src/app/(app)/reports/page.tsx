@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, CalendarDays, Download } from "lucide-react";
 import { toast } from "sonner";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api, money, shortTime } from "@/lib/client-api";
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Pagination, PageHeader, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 
@@ -41,7 +42,7 @@ export default function ReportsPage() {
 
   if (isError) return <div className="space-y-4"><PageHeader title="Reportes" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-  if (isLoading || !data) return <div className="space-y-4"><PageHeader title="Reportes" /><ModuleSkeleton stats={4} layout="dashboard" /></div>;
+  if (isLoading || !data) return <ModuleLoading module="reports" />;
 
   const maxDaily = Math.max(...data.daily.map(day => day.total), 1);
   const maxItem = Math.max(...data.items.map(item => item._sum.quantity), 1);

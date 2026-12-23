@@ -9,11 +9,17 @@ const SESSION_DAYS = 14;
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export async function createSession(userId: string) {
+export async function createSession(userId: string, expectedPasswordHash: string) {
   const token = randomBytes(32).toString("base64url");
   const headerStore = await headers();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
-  await db.session.create({
+  await db.$transaction(async tx => {
+    // Lock the user row before creating a session so a concurrent password change
+    // either revokes this session or prevents it from being created.
+    const now = new Date();
+    const updated = await tx.user.updateMany({ where: { id: userId, passwordHash: expectedPasswordHash, status: "ACTIVE", OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: now } });
+    if (!updated.count) throw new AuthenticationError("El correo o la contraseña no son correctos.");
+    await tx.session.create({
     data: {
       userId,
       tokenHash: hashToken(token),
@@ -21,6 +27,7 @@ export async function createSession(userId: string) {
       userAgent: headerStore.get("user-agent"),
       ip: headerStore.get("x-forwarded-for")?.split(",")[0]?.trim()
     }
+    });
   });
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {

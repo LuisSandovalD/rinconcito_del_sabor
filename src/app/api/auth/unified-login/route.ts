@@ -31,9 +31,8 @@ export async function POST(request: Request) {
     const customerValid = Boolean(customer && customer.status === "ACTIVE" && customer.passwordHash && customerPasswordValid && (!customer.lockedUntil || customer.lockedUntil <= now));
 
     if (staffValid && staff) {
-      await db.user.update({ where: { id: staff.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: now } });
       await revokeCustomerSession();
-      await createSession(staff.id);
+      await createSession(staff.id, staff.passwordHash);
       return ok({ kind: "staff" as const, role: staff.roles[0]?.role.name ?? "", name: `${staff.firstName} ${staff.lastName}` });
     }
     if (customerValid && customer) {

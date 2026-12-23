@@ -10,6 +10,7 @@ import { ThemeSwitcher } from "@/components/theme";
 import { ProductCard } from "@/components/storefront/product-card";
 import { TableOrderDrawer } from "@/components/storefront/table-order-drawer";
 import { matchesSearch } from "@/lib/search";
+import { TableMenuSkeleton } from "@/components/loading/public-loading";
 import { api } from "@/lib/client-api";
 import type { StorefrontMenu, StorefrontProduct, TableOrderResult } from "@/components/storefront/types";
 
@@ -86,12 +87,12 @@ export function TableMenuPage({ tableNumber }: { tableNumber: number }) {
   };
 
   if (!Number.isInteger(tableNumber) || tableNumber < 1) return <ErrorState message="La mesa indicada no es válida." />;
-  if (isLoading || accessToken === null) return <main className="min-h-dvh bg-neutral-50 p-4 dark:bg-[#040506]"><div className="mx-auto h-14 max-w-[1120px] animate-pulse rounded-xl bg-neutral-200 dark:bg-[#111214]" /><div className="mx-auto mt-24 grid max-w-[1120px] gap-5 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="h-[340px] animate-pulse rounded-2xl bg-white dark:bg-[#07080a]" />)}</div></main>;
+  if (isLoading || accessToken === null) return <TableMenuSkeleton />;
   if (!accessToken) return <ErrorState message="Este enlace no contiene la credencial válida de la mesa. Escanea nuevamente el QR físico colocado en ella o solicita ayuda al personal." />;
   if (isError || !data) return <ErrorState message="No pudimos cargar la carta en este momento." />;
 
   return (
-    <main className="min-h-dvh bg-neutral-50 text-neutral-900 dark:bg-[#040506] dark:text-white">
+    <main className="motion-page min-h-dvh bg-neutral-50 text-neutral-900 dark:bg-[#040506] dark:text-white">
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/90 px-3 py-3 backdrop-blur-xl dark:border-[#1b1c1e] dark:bg-[#07080a]/90 sm:px-6">
         <div className="mx-auto flex max-w-[1120px] items-center gap-3">
           <Link href="/" className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-500 hover:bg-neutral-100 dark:text-[#9c9c9d] dark:hover:bg-[#111214]"><ArrowLeft size={16} /><span className="hidden sm:inline">Volver a la carta</span></Link>

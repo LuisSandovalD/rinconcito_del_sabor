@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, Download, QrCode, Save } from "lucide-react";
 import { toast } from "sonner";
-import { ModuleSkeleton, QueryError } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
+import { QueryError } from "@/components/module-states";
 import { api } from "@/lib/client-api";
 import { Button, Input, PageHeader } from "@/components/ui";
 import { SettingsToggle as Toggle } from "@/components/settings/settings-toggle";
@@ -31,7 +32,7 @@ export default function SettingsPage() {
 
     if (isError) return <div className="space-y-4"><PageHeader title="Configuración" /><QueryError retry={() => { void refetch(); }} /></div>;
 
-    if (isLoading || !form) return <div className="space-y-4"><PageHeader title="Configuración" /><ModuleSkeleton stats={0} layout="form" /></div>;
+    if (isLoading || !form) return <ModuleLoading module="settings" />;
 
     const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setForm(current => current ? { ...current, [key]: value } : current);
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, FileCheck2, KeyRound, MapPin, QrCode, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
-import { ModuleSkeleton } from "@/components/module-states";
+import { ModuleLoading } from "@/components/loading/module-loading";
 import { api } from "@/lib/client-api";
 import { downloadPhysicalQrPdf, type PhysicalQrCredential } from "@/lib/physical-qr-pdf";
 import { Badge, Button, EmptyState, PageHeader } from "@/components/ui";
@@ -61,7 +61,7 @@ export function PhysicalQrPage() {
     onError: error => toast.error(error.message)
   });
 
-  if (isLoading) return <div className="space-y-4"><PageHeader title="QR físicos de mesas" /><ModuleSkeleton stats={3} layout="table" /></div>;
+  if (isLoading) return <ModuleLoading module="qr" />;
   if (error || !data) return <EmptyState icon={<ShieldOff size={18} />} title="No se pudo abrir esta sección" detail={error?.message ?? "No tienes permiso para administrar los QR físicos."} />;
 
   const enabled = data.tables.filter(table => table.physicalQrOrderingEnabled).length;

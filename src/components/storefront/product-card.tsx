@@ -6,7 +6,7 @@ import type { StorefrontProduct } from "@/components/storefront/types";
 export function ProductCard({ product, quantity, onAdd, onDecrease }: { product: StorefrontProduct; quantity: number; onAdd: () => void; onDecrease: () => void }) {
   const soldOut = product.availability === "SOLD_OUT";
   return (
-    <article className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition hover:border-neutral-400 dark:border-[#2f3031] dark:bg-[#07080a] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),inset_0_-1px_0_rgba(0,0,0,0.2)] dark:hover:border-[#454647] ${soldOut ? "opacity-55" : ""}`}>
+    <article className={`motion-surface group flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition hover:border-neutral-400 dark:border-[#2f3031] dark:bg-[#07080a] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),inset_0_-1px_0_rgba(0,0,0,0.2)] dark:hover:border-[#454647] ${soldOut ? "opacity-55" : ""}`}>
       <div className="relative aspect-[16/10] overflow-hidden bg-neutral-100 dark:bg-[#111214]">
         {product.imageUrl ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 360px" className="object-cover opacity-95 transition duration-500 group-hover:scale-[1.025]" /> : <div className="flex h-full items-center justify-center font-mono text-[10px] uppercase tracking-wider text-neutral-400 dark:text-[#6a6b6c]">Preparado al momento</div>}
         <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />

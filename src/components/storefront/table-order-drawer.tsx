@@ -25,9 +25,9 @@ export function TableOrderDrawer(props: TableOrderDrawerProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Pedido de la mesa ${tableNumber}`}>
+    <div className="motion-overlay fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Pedido de la mesa ${tableNumber}`}>
       <button type="button" aria-label="Cerrar pedido" onClick={onClose} className="absolute inset-0 h-full w-full cursor-default" />
-      <aside className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-neutral-50 text-neutral-900 shadow-[-24px_0_60px_rgba(0,0,0,0.2)] dark:bg-[#040506] dark:text-white">
+      <aside className="motion-drawer absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-neutral-50 text-neutral-900 shadow-[-24px_0_60px_rgba(0,0,0,0.2)] dark:bg-[#040506] dark:text-white">
         <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-5 py-4 dark:border-[#1b1c1e] dark:bg-[#07080a]">
           <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 dark:border-[#363739] dark:bg-[#111214]"><ShoppingBag size={18} /></span><div><p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#ff6363]">Mesa {String(tableNumber).padStart(2, "0")}</p><h2 className="text-lg font-medium">Tu pedido</h2></div></div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 dark:hover:bg-[#111214]"><X size={18} /></button>

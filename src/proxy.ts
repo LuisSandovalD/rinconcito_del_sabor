@@ -25,5 +25,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [{ source: "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)", missing: [{ type: "header", key: "next-router-prefetch" }] }]
+  matcher: [{ source: "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icon-192.png|icon-512.png|icon.svg).*)", missing: [{ type: "header", key: "next-router-prefetch" }] }]
 };

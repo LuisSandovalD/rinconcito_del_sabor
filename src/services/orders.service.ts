@@ -7,6 +7,7 @@ import { recordAudit } from "@/services/audit.service";
 export type CreateOrderInput = {
   idempotencyKey: string;
   tableId: string;
+  expectedTableVersion?: number;
   guestCount: number;
   priority?: "NORMAL" | "PRIORITY" | "RUSH" | "CHILD";
   notes?: string;
@@ -29,6 +30,7 @@ export async function createOrExtendOrder(input: CreateOrderInput, actorId?: str
   const result = await db.$transaction(async tx => {
     const table = await tx.restaurantTable.findUnique({ where: { id: input.tableId } });
     if (!table || !table.active) throw new NotFoundError("La mesa ya no está disponible.");
+    if (input.expectedTableVersion !== undefined && table.version !== input.expectedTableVersion) throw new ConflictError("La mesa cambió desde que se preparó el pedido. Revisa el pedido antes de enviarlo.");
     if (["RESERVED", "BLOCKED", "TO_CLEAN"].includes(table.status)) throw new ConflictError("Esta mesa no puede abrirse en su estado actual.");
 
     const settings = await tx.restaurantSettings.findUnique({ where: { id: "singleton" } });

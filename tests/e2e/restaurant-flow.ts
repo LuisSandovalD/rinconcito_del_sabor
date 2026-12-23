@@ -1,4 +1,4 @@
-export {};
+import assert from "node:assert/strict";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const password = process.env.E2E_PASSWORD;
@@ -25,7 +25,7 @@ async function request<T>(path: string, init: RequestInit = {}) {
 }
 
 const login = await request<{ kind: "staff"; name: string }>("/api/auth/unified-login", { method: "POST", body: JSON.stringify({ email: "admin@rinconcito.pe", password }) });
-const zones = await request<Array<{ tables: Array<{ id: string; number: number; status: string }> }>>("/api/tables");
+const zones = await request<Array<{ tables: Array<{ id: string; number: number; status: string; version: number }> }>>("/api/tables");
 const catalog = await request<{ products: Array<{ id: string; name: string }> }>("/api/products?available=true");
 const cash = await request<{ session: { id: string } | null; registers: Array<{ id: string }> }>("/api/cash");
 if (!cash.session) await request("/api/cash", { method: "POST", body: JSON.stringify({ action: "open", registerId: cash.registers[0].id, amount: 100, idempotencyKey: crypto.randomUUID() }) });
@@ -35,10 +35,11 @@ const lomo = catalog.products.find(item => item.name === "Lomo saltado");
 const lemonade = catalog.products.find(item => item.name === "Limonada frozen");
 if (!table || !lomo || !lemonade) throw new Error("Seed data is incomplete.");
 
-const order = await request<{ id: string; number: number; total: string; items: Array<{ id: string }> }>("/api/orders", {
-  method: "POST",
-  body: JSON.stringify({ idempotencyKey: crypto.randomUUID(), tableId: table.id, guestCount: 2, items: [{ productId: lomo.id, quantity: 1, notes: "Sin cebolla", modifiers: [{ name: "Carne 3/4", priceDelta: 0 }] }, { productId: lemonade.id, quantity: 1 }] })
-});
+const input = { idempotencyKey: crypto.randomUUID(), tableId: table.id, expectedTableVersion: table.version, guestCount: 2, items: [{ productId: lomo.id, quantity: 1, notes: "Sin cebolla", modifiers: [{ name: "Carne 3/4", priceDelta: 0 }] }, { productId: lemonade.id, quantity: 1 }] };
+const submit = (data: typeof input) => request<{ id: string; number: number; total: string; items: Array<{ id: string }> }>("/api/orders", { method: "POST", body: JSON.stringify(data) });
+const order = await submit(input);
+assert.equal((await submit(input)).id, order.id, "A repeated offline key must return the confirmed order");
+await assert.rejects(submit({ ...input, idempotencyKey: crypto.randomUUID() }), /mesa cambió/i);
 await request(`/api/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ action: "start" }) });
 await request(`/api/orders/${order.id}/items/ready`, { method: "PATCH", body: JSON.stringify({ itemIds: order.items.map(item => item.id) }) });
 await request(`/api/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ action: "deliver" }) });

@@ -12,7 +12,7 @@ export async function GET() {
         tables: {
           where: { active: true },
           orderBy: { number: "asc" },
-          select: { id: true, number: true, capacity: true, status: true,
+          select: { id: true, number: true, capacity: true, status: true, version: true,
             orders: {
               where: { status: { notIn: ["PAID", "CANCELLED", "VOIDED"] } },
               orderBy: { openedAt: "desc" },

@@ -15,18 +15,18 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          # Disposable CI-only database, bound to the runner loopback.
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: rinconcito_test
         ports:
-          - 5432:5432
+          - "127.0.0.1:5432:5432"
         options: >-
           --health-cmd "pg_isready -U postgres -d rinconcito_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rinconcito_test?schema=public
-      SESSION_SECRET: ci-only-secret-with-more-than-thirty-two-characters
+      DATABASE_URL: postgresql://postgres@localhost:5432/rinconcito_test?schema=public
       APP_URL: http://localhost:3000
       NODE_ENV: test
     steps:
@@ -34,6 +34,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.18.0"
+      - name: Generate disposable test credentials
+        run: |
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "SEED_DEMO_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
       - run: npm install
       - run: npm run prisma:validate
       - run: npm run prisma:generate
@@ -43,12 +47,19 @@ jobs:
       - run: npm run build
       - run: npm run prisma:migrate:deploy
       - run: npm run prisma:seed
+      - name: Validate bidirectional LAN synchronization
         env:
-          SEED_DEMO_PASSWORD: ci-isolated-demo-password-2026
-      - name: End-to-end restaurant flow
-        env:
-          E2E_PASSWORD: ci-isolated-demo-password-2026
+          SYNC_TEST_LOCAL_URL: postgresql://postgres@127.0.0.1:5432/rinconcito_sync_local
+          SYNC_TEST_CLOUD_URL: postgresql://postgres@127.0.0.1:5432/rinconcito_sync_cloud
         run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -c 'CREATE DATABASE rinconcito_sync_local;'
+          psql -h 127.0.0.1 -U postgres -d postgres -c 'CREATE DATABASE rinconcito_sync_cloud;'
+          DATABASE_URL="$SYNC_TEST_LOCAL_URL" DIRECT_URL="$SYNC_TEST_LOCAL_URL" npm run prisma:migrate:deploy
+          DATABASE_URL="$SYNC_TEST_CLOUD_URL" DIRECT_URL="$SYNC_TEST_CLOUD_URL" npm run prisma:migrate:deploy
+          npm run test:lan
+      - name: End-to-end restaurant flow
+        run: |
+          export E2E_PASSWORD="$SEED_DEMO_PASSWORD"
           npm run start -- --hostname 127.0.0.1 > /tmp/rinconcito-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT

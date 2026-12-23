@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { assertJsonContentType, assertSameOrigin } from "../src/lib/request-security";
 
 describe("API request protections", () => {
@@ -24,6 +24,16 @@ describe("API request protections", () => {
   it("rejects requests with neither a trusted origin nor the AJAX header", () => {
     const request = new Request("https://rinconcito.example/api/test", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     expect(() => assertSameOrigin(request)).toThrow("La solicitud no es válida");
+  });
+
+  it("allows only the configured HTTPS origin behind the LAN proxy", () => {
+    vi.stubEnv("LAN_MODE", "1"); vi.stubEnv("APP_URL", "https://192.168.1.50");
+    try {
+      const request = (origin: string, site = "same-origin") => new Request("http://127.0.0.1:3000/api/test", { method: "POST", headers: { origin, "sec-fetch-site": site }, body: "{}" });
+      expect(() => assertSameOrigin(request("https://192.168.1.50"))).not.toThrow();
+      expect(() => assertSameOrigin(request("https://malicious.example"))).toThrow();
+      expect(() => assertSameOrigin(request("https://192.168.1.50", "cross-site"))).toThrow();
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it("rejects simple content types on JSON endpoints", () => {

@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { useConnection } from "@/components/providers";
 import { GlobalSearch } from "@/components/global-search";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { OrderQueue } from "@/components/sync/order-queue";
+import { SyncIndicator } from "@/components/sync/sync-panel";
 import { ThemeSwitcher } from "@/components/theme";
 
 type Session = { id: string; name: string; firstName: string; roles: string[]; permissions: string[]; avatarUrl?: string | null } | null;
@@ -75,6 +77,7 @@ export function AppShell({ children, initialSession }: { children: React.ReactNo
       <div className="min-h-dvh bg-neutral-950 text-white">
         <div className="fixed right-3 top-3 z-50 flex items-center gap-1.5">
           <div className="flex h-8 items-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 text-[11px] text-neutral-400"><span className={cn("h-1.5 w-1.5 rounded-full", connection === "connected" ? "bg-emerald-500" : connection === "offline" ? "bg-red-500" : "bg-amber-500")} />{connection === "connected" ? "En vivo" : connectionLabel}</div>
+          <SyncIndicator />
           <ThemeSwitcher className="border-neutral-800 bg-neutral-900" />
           <Link href="/profile" aria-label="Mi perfil"><ProfileAvatar name={session?.name ?? ""} url={session?.avatarUrl} size={30} /></Link>
           <Link href="/dashboard" className="flex h-8 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900 px-3 text-xs text-neutral-300 hover:text-white">Salir</Link>
@@ -127,12 +130,13 @@ export function AppShell({ children, initialSession }: { children: React.ReactNo
 
           <div className="ml-auto flex items-center gap-1">
             <span className="hidden items-center gap-1.5 text-xs text-neutral-400 sm:flex"><span className={cn("h-1.5 w-1.5 rounded-full", connection === "connected" ? "bg-emerald-500" : connection === "offline" ? "bg-red-500" : "bg-amber-500")} />{connectionLabel}</span>
+            <SyncIndicator />
             <ThemeSwitcher />
             <Link href="/profile" aria-label="Mi perfil"><ProfileAvatar name={session?.name ?? ""} url={session?.avatarUrl} size={32} /></Link>
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-5 lg:p-6">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-5 lg:p-6"><OrderQueue key={initialSession.id} scope={initialSession.id} allowed={Boolean(session?.permissions.includes("orders.create"))} />{children}</main>
       </div>
 
       <GlobalSearch permissions={session?.permissions ?? []} open={searchOpen} onClose={() => setSearchOpen(false)} />
